@@ -44,6 +44,7 @@ const (
 	TypeTagEditor
 	TypeTaskboard
 	TypeCommitMessage
+	TypeImagePreview
 )
 
 // String returns a human-readable name for the screen type.
@@ -89,6 +90,8 @@ func (t Type) String() string {
 		return "taskboard"
 	case TypeCommitMessage:
 		return "commit-message"
+	case TypeImagePreview:
+		return "image-preview"
 	default:
 		return "unknown"
 	}

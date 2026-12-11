@@ -2,8 +2,10 @@ package app
 
 import (
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -610,6 +612,12 @@ func (m *Model) showWorktreeNoteViewer(worktreePath, noteText string) tea.Cmd {
 		m.state.view.WindowHeight,
 		m.theme,
 	)
+	if segments, hasImage := m.noteImageSegments(worktreePath, noteText, valueStyle); hasImage {
+		viewer.SetSegments(segments)
+	}
+	if m.imageSupportKnown {
+		viewer.SetImageSupport(&m.imageSupport)
+	}
 	viewer.OnEdit = func() tea.Cmd {
 		return func() tea.Msg {
 			return openNoteEditorMsg{worktreePath: worktreePath}
@@ -620,6 +628,145 @@ func (m *Model) showWorktreeNoteViewer(worktreePath, noteText string) tea.Cmd {
 	}
 	m.state.ui.screenManager.Push(viewer)
 	return nil
+}
+
+var noteImageLineRe = regexp.MustCompile(`^!\[([^\]]*)\]\(\s*(?:<([^>]*)>|([^\s)]+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)$`)
+
+// parseNoteImageLine matches a standalone Markdown image line, returning its
+// alt text and target.
+func parseNoteImageLine(line string) (alt, target string, ok bool) {
+	matches := noteImageLineRe.FindStringSubmatch(strings.TrimSpace(line))
+	if matches == nil {
+		return "", "", false
+	}
+	target = matches[2]
+	if target == "" {
+		target = matches[3]
+	}
+	return matches[1], target, true
+}
+
+type noteFence struct {
+	char   byte
+	length int
+}
+
+func parseNoteFence(line string) (noteFence, bool) {
+	trimmed := strings.TrimLeft(line, " ")
+	if len(line)-len(trimmed) > 3 {
+		return noteFence{}, false
+	}
+	var char byte
+	switch {
+	case strings.HasPrefix(trimmed, "```"):
+		char = '`'
+	case strings.HasPrefix(trimmed, "~~~"):
+		char = '~'
+	default:
+		return noteFence{}, false
+	}
+	length := 0
+	for length < len(trimmed) && trimmed[length] == char {
+		length++
+	}
+	return noteFence{char: char, length: length}, true
+}
+
+// closes reports whether line ends the block, matching Markdown's
+// same-character and at-least-as-long fence rule
+func (f noteFence) closes(line string) bool {
+	trimmed := strings.TrimLeft(line, " ")
+	if len(line)-len(trimmed) > 3 {
+		return false
+	}
+	length := 0
+	for length < len(trimmed) && trimmed[length] == f.char {
+		length++
+	}
+	return length >= f.length && strings.TrimSpace(trimmed[length:]) == ""
+}
+
+func isRemoteImageTarget(target string) bool {
+	lower := strings.ToLower(target)
+	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "data:")
+}
+
+func resolveNoteImagePath(worktreePath, target string) (string, bool) {
+	path := target
+	if strings.HasPrefix(path, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", false
+		}
+		path = filepath.Join(home, path[2:])
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(worktreePath, path)
+	}
+	if !isPreviewableImagePath(path) {
+		return "", false
+	}
+	return path, true
+}
+
+func loadNoteImage(worktreePath, target string) (image.Image, string, bool) {
+	if isRemoteImageTarget(target) {
+		return nil, "", false
+	}
+	path, ok := resolveNoteImagePath(worktreePath, target)
+	if !ok {
+		return nil, "", false
+	}
+	img, _, _, err := loadPreviewImageFromDisk(path)
+	if err != nil {
+		return nil, "", false
+	}
+	return img, "img:" + path, true
+}
+
+// noteImageSegments splits notes into Markdown text blocks and embedded images.
+func (m *Model) noteImageSegments(worktreePath, noteText string, valueStyle lipgloss.Style) ([]appscreen.NoteSegment, bool) {
+	segments := make([]appscreen.NoteSegment, 0, 2)
+	block := make([]string, 0, 8)
+	hasImage := false
+
+	flush := func() {
+		if len(block) == 0 {
+			return
+		}
+		lines := m.renderMarkdownNoteLines(strings.Join(block, "\n"), valueStyle)
+		segments = append(segments, appscreen.NoteSegment{Text: strings.Join(lines, "\n")})
+		block = block[:0]
+	}
+
+	var fence *noteFence
+	for _, line := range strings.Split(noteText, "\n") {
+		if fence != nil {
+			if fence.closes(line) {
+				fence = nil
+			}
+			block = append(block, line)
+			continue
+		}
+		if opened, ok := parseNoteFence(line); ok {
+			fence = &opened
+			block = append(block, line)
+			continue
+		}
+		alt, target, ok := parseNoteImageLine(line)
+		if ok {
+			if img, key, loaded := loadNoteImage(worktreePath, target); loaded {
+				flush()
+				segments = append(segments, appscreen.NoteSegment{Image: img, Key: key, Alt: alt})
+				hasImage = true
+				continue
+			}
+		}
+		block = append(block, line)
+	}
+	flush()
+
+	return segments, hasImage
 }
 
 func (m *Model) openNoteInExternalEditor(worktreePath, noteText string) tea.Cmd {

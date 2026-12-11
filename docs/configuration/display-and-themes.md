@@ -58,10 +58,12 @@ You can also resize the worktree pane at runtime with `h` (shrink) and `l` (grow
 If glyphs render incorrectly, use `text` or install a patched Nerd Font.
 
 When `avatar_badges: auto` is set, the Info pane shows small avatars for the
-PR/MR author and reviewers only when LazyWorktree detects a Kitty-compatible
-terminal such as Kitty, WezTerm, or Ghostty. Use `never` to keep plain text
-everywhere, or `always` to use the Kitty graphics path in a compatible terminal
-that LazyWorktree does not detect automatically.
+PR/MR author and reviewers only when the terminal reports a native graphics
+protocol: Kitty, Ghostty, iTerm2, WezTerm, or a Sixel-capable terminal such as
+foot, xterm, or Windows Terminal. Terminals limited to half-block rendering keep
+plain text. Use `never` to keep plain text everywhere, or `always` to draw
+badges regardless, falling back to coloured half-blocks where no native
+protocol is available.
 
 ## Reviewers
 

@@ -21,10 +21,12 @@ const (
 // renderReviewersLine renders the reviewer summary for a worktree's change
 // request, or an empty string when there is nothing to report. Entries are
 // added only whilst they fit the pane, with the remainder shown as a count.
-func (m *Model) renderReviewersLine(wt *models.WorktreeInfo, contentWidth int) string {
+// The returned placements give the column of each avatar badge reserved within
+// the line.
+func (m *Model) renderReviewersLine(wt *models.WorktreeInfo, contentWidth int) (string, []infoAvatarPlacement) {
 	summary := m.reviewersForWorktree(wt)
 	if summary == nil || summary.Total <= 0 {
-		return ""
+		return "", nil
 	}
 
 	labelStyle := lipgloss.NewStyle().Foreground(m.theme.TextFg).Bold(true)
@@ -47,15 +49,28 @@ func (m *Model) renderReviewersLine(wt *models.WorktreeInfo, contentWidth int) s
 
 	line := label
 	shown := 0
+	placements := make([]infoAvatarPlacement, 0, len(summary.Reviewers))
 	for _, reviewer := range summary.Reviewers {
 		if shown >= maxDisplayedReviewers {
 			break
 		}
-		entry := "  " + m.renderReviewerEntry(reviewer)
+		entry := "  "
+		var avatarURL string
+		if m.avatarImageReady(reviewer.AvatarURL) != nil {
+			avatarURL = reviewer.AvatarURL
+			entry += "   "
+		}
+		entry += m.renderReviewerEntry(reviewer)
 		// Keep room for the remainder this entry would leave behind.
 		reserved := lipgloss.Width(suffixFor(shown + 1))
 		if lipgloss.Width(line)+lipgloss.Width(entry)+reserved > available {
 			break
+		}
+		if avatarURL != "" {
+			placements = append(placements, infoAvatarPlacement{
+				url: avatarURL,
+				col: lipgloss.Width(line) + lipgloss.Width("  "),
+			})
 		}
 		line += entry
 		shown++
@@ -66,21 +81,17 @@ func (m *Model) renderReviewersLine(wt *models.WorktreeInfo, contentWidth int) s
 	if suffix := suffixFor(shown); suffix != "" && lipgloss.Width(line)+lipgloss.Width(suffix) <= available {
 		line += suffix
 	}
-	return line
+	return line, placements
 }
 
-// renderReviewerEntry renders one reviewer: their avatar when we have one, a
-// bot marker when they are not a person, their name, and their review state.
+// renderReviewerEntry renders one reviewer: a bot marker when they are not a
+// person, their name, and their review state.
 func (m *Model) renderReviewerEntry(reviewer *models.PRReviewer) string {
 	if reviewer == nil {
 		return ""
 	}
 
 	var b strings.Builder
-	if badge := m.renderAvatarBadgeForURL(reviewer.AvatarURL); badge != "" {
-		b.WriteString(badge)
-		b.WriteString(" ")
-	}
 	// A bot keeps its marker even once its avatar arrives, so it is never
 	// mistaken for a person.
 	if reviewer.IsBot {

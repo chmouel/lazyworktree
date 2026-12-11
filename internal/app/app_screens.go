@@ -445,7 +445,7 @@ func (m *Model) UpdateTheme(themeName string) {
 
 	// Re-render info content with new theme
 	if m.state.data.selectedIndex >= 0 && m.state.data.selectedIndex < len(m.state.data.filteredWts) {
-		m.infoContent = m.buildInfoContent(m.state.data.filteredWts[m.state.data.selectedIndex], m.infoContentWidth)
+		m.setInfoContent(m.state.data.filteredWts[m.state.data.selectedIndex], m.infoContentWidth)
 	}
 }
 

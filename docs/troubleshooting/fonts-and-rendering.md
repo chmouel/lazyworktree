@@ -67,7 +67,7 @@ Some terminals require additional configuration for true colour:
 
 ## Symptom: PR/MR Avatars Do Not Appear
 
-Avatar badges use the Kitty graphics protocol and are deliberately conservative.
+Avatar badges use the terminal image support reported to Bubble Tea (Kitty, Ghostty, iTerm2, WezTerm, or Sixel) and are deliberately conservative.
 They only appear in the Info pane when PR/MR data includes an avatar URL for the
 author or a reviewer, and `avatar_badges` is enabled. Each badge is rendered as a small, round avatar
 with transparent corners so it blends into the surrounding pane.
@@ -83,14 +83,14 @@ to the instance itself, which are read against the merge request's own HTTPS
 address.
 
 Use `avatar_badges: never` to keep plain-text names everywhere. Use
-`avatar_badges: always` only when your terminal supports Kitty graphics but is
-not detected automatically.
+`avatar_badges: always` to draw badges even without a native graphics protocol;
+LazyWorktree then falls back to coloured half-blocks.
 
 Avatars are cached on disk under your user cache directory. The cache is
 versioned, so upgrades that change the avatar appearance regenerate fresh images
 automatically; you do not need to clear the cache by hand.
 
-LazyWorktree wraps Kitty graphics registration for tmux passthrough. If avatars
+Inside tmux, Kitty graphics require passthrough. If avatars
 do not render in tmux, ensure your tmux version and configuration allow
 passthrough, for example `set -g allow-passthrough on`. If avatars still do not
 render in tmux, zellij, or Herdr, test outside the multiplexer, then fall back to
@@ -103,13 +103,13 @@ These terminals work with LazyWorktree's default icon and colour settings:
 
 | Terminal | Icons | True colour | Avatar badges | Notes |
 | --- | --- | --- | --- | --- |
-| iTerm2 | Yes | Yes | No | Set Nerd Font in Profiles > Text |
+| iTerm2 | Yes | Yes | Yes | Set Nerd Font in Profiles > Text |
 | Alacritty | Yes | Yes | No | Set font in `alacritty.toml` |
 | Kitty | Yes | Yes | Yes | Nerd Font symbols built in |
 | WezTerm | Yes | Yes | Yes | Set font in `wezterm.lua` |
 | Ghostty | Yes | Yes | Yes | Uses Kitty-compatible graphics |
 | GNOME Terminal | Yes | Yes | No | Set Nerd Font in profile preferences |
-| Windows Terminal | Yes | Yes | No | Set font face in `settings.json` |
+| Windows Terminal | Yes | Yes | Yes (Sixel) | Set font face in `settings.json` |
 | macOS Terminal.app | Partial | No | No | Limited colour support; use iTerm2 or another alternative |
 
 ## Theme Readability Checks

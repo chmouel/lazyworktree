@@ -69,7 +69,7 @@ func NewHelpScreen(maxWidth, maxHeight int, customCommands config.CustomCommands
 - n / p: Navigate CI checks (when visible)
 - Enter: Open selected CI check URL in browser
 - PR number in the info panel is clickable in terminals that support OSC-8 hyperlinks
-- PR/MR author and reviewer avatars can appear in the info panel on Kitty-compatible terminals when avatar_badges is enabled
+- PR/MR author and reviewer avatars can appear in the info panel on terminals with a native graphics protocol (Kitty, Ghostty, iTerm2, WezTerm, Sixel) when avatar_badges is enabled
 - Reviewers who have submitted a review on the PR/MR are listed with their decision, unless pr_reviewers is set to never
 - Ctrl+v: View selected CI check logs in pager (when CI check is selected)
 
@@ -93,7 +93,7 @@ func NewHelpScreen(maxWidth, maxHeight int, customCommands config.CustomCommands
 
 **{{HELP_CI_CHECKS}}Git Status Pane (when focused)**
 - j / k: Navigate files and directories
-- Enter: Toggle directory collapse or show file diff
+- Enter: Toggle directory collapse or show file diff (opens an image preview for .png, .jpg, .jpeg, .gif files; Tab cycles Before/After, d opens the text diff, q/Esc closes)
 - e: Open selected file in editor
 - d: Show full diff (all files) in pager
 - s: Stage/unstage selected file or directory
@@ -154,6 +154,7 @@ Commit Status Indicators:
 - worktree_notes_path can store notes in one shared JSON file with repo-relative keys for easier synchronisation
 - worktree_note_type: splitted stores each note as an individual markdown file with YAML frontmatter at a template path
 - In the Info pane, notes render Markdown for headings, bold text, inline code, lists, quotes, links, and fenced code blocks
+- Standalone local Markdown image lines (.png, .jpg, .jpeg, .gif) render inline in the note viewer on image-capable terminals
 - Uppercase note tags such as TODO, FIXME, or WARNING: are highlighted with icons outside fenced code blocks; lowercase tags are left unchanged
 - Worktree filter: use tag:<name> for exact tag matches
 - m: Rename selected worktree

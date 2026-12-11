@@ -487,7 +487,7 @@ func TestShowCommitFileDiffInteractiveUsesConfiguredPager(t *testing.T) {
 	m.commandRunner = capture.runner
 	m.execProcess = capture.exec
 
-	if cmd := m.showCommitFileDiff("abc123", "file.txt", testWorktreePath); cmd == nil {
+	if cmd := m.showCommitFileDiff("abc123", "file.txt", "", &models.WorktreeInfo{Path: testWorktreePath}); cmd == nil {
 		t.Fatal("expected file diff command")
 	}
 
@@ -595,7 +595,7 @@ func TestShowCommitFileDiffCommandModeUsesOwnDiff(t *testing.T) {
 	m.commandRunner = capture.runner
 	m.execProcess = capture.exec
 
-	if cmd := m.showCommitFileDiff("abc123", "file.txt", testWorktreePath); cmd == nil {
+	if cmd := m.showCommitFileDiff("abc123", "file.txt", "", &models.WorktreeInfo{Path: testWorktreePath}); cmd == nil {
 		t.Fatal("expected file diff command")
 	}
 
@@ -671,7 +671,7 @@ func TestShowCommitFileDiffVSCodeUsesGitDifftool(t *testing.T) {
 	m.commandRunner = capture.runner
 	m.execProcess = capture.exec
 
-	cmd := m.showCommitFileDiff("abc123", "file.txt", repoDir)
+	cmd := m.showCommitFileDiff("abc123", "file.txt", "", &models.WorktreeInfo{Path: repoDir})
 	if cmd == nil {
 		t.Fatal("expected file diff command")
 	}

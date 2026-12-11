@@ -5,6 +5,9 @@ import (
 	"testing"
 
 	"charm.land/bubbles/v2/viewport"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/chmouel/lazyworktree/internal/app/services"
 	"github.com/chmouel/lazyworktree/internal/config"
 )
@@ -431,4 +434,24 @@ func TestDirectoryToggleUpdatesFlat(t *testing.T) {
 	if len(m.state.services.statusTree.TreeFlat) != 3 {
 		t.Fatalf("expected 3 nodes after expand, got %d", len(m.state.services.statusTree.TreeFlat))
 	}
+}
+
+func TestParseStatusFilesRecordsRenameOldPath(t *testing.T) {
+	t.Parallel()
+
+	statusRaw := `1 .M N... 100644 100644 100644 abc123 abc123 plain.go
+2 R. N... 100644 100644 100644 abc123 abc123 R100	renamed.png	old.png
+2 C. N... 100644 100644 100644 abc123 abc123 C75	copied.png	source.png
+? untracked.png`
+
+	files := parseStatusFiles(statusRaw)
+	require.Len(t, files, 4)
+	assert.Equal(t, "plain.go", files[0].Filename)
+	assert.Empty(t, files[0].OldPath)
+	assert.Equal(t, "renamed.png", files[1].Filename)
+	assert.Equal(t, "old.png", files[1].OldPath)
+	assert.Equal(t, "copied.png", files[2].Filename)
+	assert.Empty(t, files[2].OldPath, "copies keep no original path")
+	assert.True(t, files[3].IsUntracked)
+	assert.Empty(t, files[3].OldPath)
 }

@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/chmouel/lazyworktree/internal/app/services"
 	"github.com/chmouel/lazyworktree/internal/config"
 	"github.com/chmouel/lazyworktree/internal/models"
 	"github.com/chmouel/lazyworktree/internal/theme"
@@ -248,15 +247,20 @@ func TestInvalidateReviewerCache(t *testing.T) {
 		"the lookup is due again straight away")
 }
 
+func renderReviewersLineText(m *Model, wt *models.WorktreeInfo, width int) string {
+	line, _ := m.renderReviewersLine(wt, width)
+	return line
+}
+
 func TestRenderReviewersLine(t *testing.T) {
 	t.Run("the line is omitted when there is nothing to report", func(t *testing.T) {
 		wt := reviewerWorktree(t, "feature", 1)
 		m := newReviewerModel(t, &config.AppConfig{}, wt)
 
-		assert.Empty(t, m.renderReviewersLine(wt, 60))
+		assert.Empty(t, renderReviewersLineText(m, wt, 60))
 
 		cacheReviewers(m, "feature#1", &models.PRReviewerSummary{})
-		assert.Empty(t, m.renderReviewersLine(wt, 60))
+		assert.Empty(t, renderReviewersLineText(m, wt, 60))
 	})
 
 	t.Run("the line is omitted when the option is off", func(t *testing.T) {
@@ -267,7 +271,7 @@ func TestRenderReviewersLine(t *testing.T) {
 			Reviewers: []*models.PRReviewer{{Login: "bob", State: models.ReviewStateApproved}},
 		})
 
-		assert.Empty(t, m.renderReviewersLine(wt, 60))
+		assert.Empty(t, renderReviewersLineText(m, wt, 60))
 		assert.NotContains(t, stripTerminalSequences(m.buildInfoContent(wt, 60)), "Reviewers:")
 	})
 
@@ -283,7 +287,7 @@ func TestRenderReviewersLine(t *testing.T) {
 			},
 		})
 
-		line := stripTerminalSequences(m.renderReviewersLine(wt, 120))
+		line := stripTerminalSequences(renderReviewersLineText(m, wt, 120))
 
 		assert.Contains(t, line, "Reviewers: 3")
 		assert.Contains(t, line, "@alice +")
@@ -296,7 +300,7 @@ func TestRenderReviewersLine(t *testing.T) {
 		m := newReviewerModel(t, &config.AppConfig{IconSet: "text"}, wt)
 		cacheReviewers(m, "feature#1", &models.PRReviewerSummary{Total: 4, Reviewers: nil})
 
-		assert.Contains(t, stripTerminalSequences(m.renderReviewersLine(wt, 120)), "Reviewers: 4")
+		assert.Contains(t, stripTerminalSequences(renderReviewersLineText(m, wt, 120)), "Reviewers: 4")
 	})
 
 	t.Run("more than five reviewers are summarised", func(t *testing.T) {
@@ -308,7 +312,7 @@ func TestRenderReviewersLine(t *testing.T) {
 		}
 		cacheReviewers(m, "feature#1", &models.PRReviewerSummary{Total: 8, Reviewers: reviewers})
 
-		line := stripTerminalSequences(m.renderReviewersLine(wt, 200))
+		line := stripTerminalSequences(renderReviewersLineText(m, wt, 200))
 
 		assert.Contains(t, line, "Reviewers: 8")
 		assert.Contains(t, line, "+3")
@@ -323,7 +327,7 @@ func TestRenderReviewersLine(t *testing.T) {
 			Reviewers: []*models.PRReviewer{{Login: strings.Repeat("x", 40), State: models.ReviewStateApproved}},
 		})
 
-		line := stripTerminalSequences(m.renderReviewersLine(wt, 200))
+		line := stripTerminalSequences(renderReviewersLineText(m, wt, 200))
 
 		assert.Contains(t, line, "…")
 		assert.NotContains(t, line, strings.Repeat("x", 20))
@@ -340,7 +344,7 @@ func TestRenderReviewersLine(t *testing.T) {
 			m := newReviewerModel(t, &config.AppConfig{IconSet: "text"}, wt)
 			cacheReviewers(m, "feature#1", &models.PRReviewerSummary{Total: 5, Reviewers: reviewers})
 
-			line := m.renderReviewersLine(wt, width)
+			line := renderReviewersLineText(m, wt, width)
 			assert.LessOrEqual(t, lipgloss.Width(line), width, "width %d overflowed", width)
 		}
 	})
@@ -353,34 +357,35 @@ func TestRenderReviewersLine(t *testing.T) {
 			Reviewers: []*models.PRReviewer{{Login: "alexandrina", State: models.ReviewStateApproved}, {Login: "bartholomew", State: models.ReviewStateApproved}},
 		})
 
-		line := stripTerminalSequences(m.renderReviewersLine(wt, 16))
+		line := stripTerminalSequences(renderReviewersLineText(m, wt, 16))
 
 		assert.Contains(t, line, "Reviewers: 2")
 	})
 }
 
 func TestRenderReviewerAvatarBadge(t *testing.T) {
-	t.Run("a loaded reviewer avatar is drawn", func(t *testing.T) {
+	t.Run("a loaded reviewer avatar reserves a badge and reports its column", func(t *testing.T) {
 		wt := reviewerWorktree(t, "feature", 1)
 		m := newReviewerModel(t, &config.AppConfig{AvatarBadges: "always", IconSet: "text"}, wt)
 		avatarURL := "https://example.com/bob.png"
 		m.avatarStates[avatarURL] = &avatarRuntimeState{
-			status:     avatarStateLoaded,
-			registered: true,
-			image:      &services.AvatarImage{URL: avatarURL, Key: "bob", PNG: []byte("png")},
+			status: avatarStateLoaded,
+			image:  testAvatarImage(avatarURL, "bob"),
 		}
 		cacheReviewers(m, "feature#1", &models.PRReviewerSummary{
 			Total:     1,
 			Reviewers: []*models.PRReviewer{{Login: "bob", AvatarURL: avatarURL, State: models.ReviewStateApproved}},
 		})
 
-		line := m.renderReviewersLine(wt, 120)
+		line, placements := m.renderReviewersLine(wt, 120)
 
-		assert.Contains(t, line, kittyPlaceholderRune)
-		assert.Contains(t, stripTerminalSequences(line), "@bob")
+		require.Len(t, placements, 1)
+		assert.Equal(t, avatarURL, placements[0].url)
+		assert.Equal(t, 2+len("Reviewers: 1")+2, placements[0].col, "badge follows the entry separator")
+		assert.Contains(t, stripTerminalSequences(line), "   @bob")
 	})
 
-	t.Run("an avatar that has not arrived leaves the name alone", func(t *testing.T) {
+	t.Run("an avatar that has not arrived leaves no gap", func(t *testing.T) {
 		wt := reviewerWorktree(t, "feature", 1)
 		m := newReviewerModel(t, &config.AppConfig{AvatarBadges: "always", IconSet: "text"}, wt)
 		cacheReviewers(m, "feature#1", &models.PRReviewerSummary{
@@ -388,9 +393,10 @@ func TestRenderReviewerAvatarBadge(t *testing.T) {
 			Reviewers: []*models.PRReviewer{{Login: "bob", AvatarURL: "https://example.com/bob.png", State: models.ReviewStateApproved}},
 		})
 
-		line := m.renderReviewersLine(wt, 120)
+		line, placements := m.renderReviewersLine(wt, 120)
 
-		assert.NotContains(t, line, kittyPlaceholderRune)
+		assert.Empty(t, placements)
+		assert.NotContains(t, line, "   @bob")
 		assert.Contains(t, stripTerminalSequences(line), "@bob")
 	})
 
@@ -415,10 +421,6 @@ func TestRenderReviewerAvatarBadge(t *testing.T) {
 		wt := reviewerWorktree(t, "feature", 1)
 		m := newReviewerModel(t, &config.AppConfig{AvatarBadges: "always", IconSet: "text"}, wt)
 		avatarURL := "https://example.com/bob.png"
-		m.avatarStates[avatarURL] = &avatarRuntimeState{
-			status: avatarStateLoaded,
-			image:  &services.AvatarImage{URL: avatarURL, Key: "bob", PNG: []byte("png")},
-		}
 		cacheReviewers(m, "feature#1", &models.PRReviewerSummary{
 			Total:     1,
 			Reviewers: []*models.PRReviewer{{Login: "bob", AvatarURL: avatarURL, State: models.ReviewStateApproved}},
@@ -426,9 +428,10 @@ func TestRenderReviewerAvatarBadge(t *testing.T) {
 		m.infoContentWidth = 120
 		m.infoContent = "stale"
 
-		updated, _ := m.handleAvatarRegistered(avatarRegisteredMsg{url: avatarURL})
+		updated, _ := m.handleAvatarLoaded(avatarLoadedMsg{url: avatarURL, image: testAvatarImage(avatarURL, "bob")})
 
-		assert.Contains(t, updated.(*Model).infoContent, kittyPlaceholderRune)
+		assert.Contains(t, stripTerminalSequences(updated.(*Model).infoContent), "   @bob")
+		require.Len(t, updated.(*Model).infoAvatarPlacements, 1)
 	})
 }
 
@@ -495,6 +498,7 @@ func TestBuildInfoContentDoesNotMutateTheModel(t *testing.T) {
 		Reviewers: []*models.PRReviewer{{Login: "bob", State: models.ReviewStateApproved}},
 	})
 	m.infoContent = "sentinel"
+	m.infoAvatarPlacements = []infoAvatarPlacement{{url: "sentinel", line: 7, col: 3}}
 	m.infoContentWidth = 42
 
 	// buildInfoContent runs inside a background command, so it must leave the
@@ -504,6 +508,42 @@ func TestBuildInfoContentDoesNotMutateTheModel(t *testing.T) {
 	assert.NotEmpty(t, out)
 	assert.Equal(t, "sentinel", m.infoContent)
 	assert.Equal(t, 42, m.infoContentWidth)
+	require.Len(t, m.infoAvatarPlacements, 1)
+	assert.Equal(t, "sentinel", m.infoAvatarPlacements[0].url)
+}
+
+func TestStatusUpdatedMsgCarriesAvatarPlacements(t *testing.T) {
+	wt := reviewerWorktree(t, "feature", 1)
+	m := newReviewerModel(t, &config.AppConfig{AvatarBadges: "always", IconSet: "text"}, wt)
+	avatarURL := "https://example.com/alice.png"
+	wt.PR.AuthorAvatarURL = avatarURL
+	m.avatarStates[avatarURL] = &avatarRuntimeState{
+		status: avatarStateLoaded,
+		image:  testAvatarImage(avatarURL, "alice-key"),
+	}
+	m.infoContentWidth = 80
+	info, placements := m.buildInfoContentWithPlacements(wt, 80)
+	require.Len(t, placements, 1)
+
+	updated, _ := m.Update(statusUpdatedMsg{info: info, placements: placements, infoWidth: 80, path: wt.Path})
+
+	model := updated.(*Model)
+	assert.Equal(t, info, model.infoContent)
+	require.Len(t, model.infoAvatarPlacements, 1)
+	assert.Equal(t, avatarURL, model.infoAvatarPlacements[0].url)
+}
+
+func TestStatusUpdatedMsgRebuildsPlacementsOnWidthChange(t *testing.T) {
+	wt := reviewerWorktree(t, "feature", 1)
+	m := newReviewerModel(t, &config.AppConfig{AvatarBadges: "always", IconSet: "text"}, wt)
+	m.infoContentWidth = 80
+
+	stale := []infoAvatarPlacement{{url: "stale", line: 2, col: 4}}
+	updated, _ := m.Update(statusUpdatedMsg{info: "stale", placements: stale, infoWidth: 20, path: wt.Path})
+
+	model := updated.(*Model)
+	assert.NotEqual(t, "stale", model.infoContent)
+	assert.Empty(t, model.infoAvatarPlacements, "widths that no longer match rebuild the pane")
 }
 
 func TestRenderReviewStateGlyph(t *testing.T) {
@@ -590,7 +630,7 @@ func TestRenderReviewersLineRemainder(t *testing.T) {
 			Reviewers: []*models.PRReviewer{{Login: "alice", State: models.ReviewStateApproved}},
 		})
 
-		line := stripTerminalSequences(m.renderReviewersLine(wt, 120))
+		line := stripTerminalSequences(renderReviewersLineText(m, wt, 120))
 
 		assert.Contains(t, line, "Reviewers: 9")
 		assert.Contains(t, line, "@alice")
@@ -607,7 +647,7 @@ func TestRenderReviewersLineRemainder(t *testing.T) {
 		cacheReviewers(m, "feature#1", &models.PRReviewerSummary{Total: 8, Reviewers: reviewers})
 
 		for width := 14; width <= 80; width++ {
-			line := m.renderReviewersLine(wt, width)
+			line := renderReviewersLineText(m, wt, width)
 			assert.LessOrEqualf(t, lipgloss.Width(line), width, "line overflows at width %d: %q", width, line)
 		}
 	})
@@ -620,7 +660,7 @@ func TestRenderReviewersLineRemainder(t *testing.T) {
 			Reviewers: []*models.PRReviewer{{Login: "alice", State: models.ReviewStateApproved}},
 		})
 
-		line := stripTerminalSequences(m.renderReviewersLine(wt, 16))
+		line := stripTerminalSequences(renderReviewersLineText(m, wt, 16))
 
 		assert.Contains(t, line, "Reviewers: 3")
 		assert.NotContains(t, line, "@alice")
@@ -634,9 +674,8 @@ func TestRenderReviewerEntryBotKeepsMarker(t *testing.T) {
 	m := newReviewerModel(t, &config.AppConfig{AvatarBadges: "always", IconSet: "text"}, wt)
 	avatarURL := "https://example.com/copilot.png"
 	m.avatarStates[avatarURL] = &avatarRuntimeState{
-		status:     avatarStateLoaded,
-		registered: true,
-		image:      &services.AvatarImage{URL: avatarURL, Key: "copilot", PNG: []byte("png")},
+		status: avatarStateLoaded,
+		image:  testAvatarImage(avatarURL, "copilot"),
 	}
 
 	entry := m.renderReviewerEntry(&models.PRReviewer{
@@ -646,8 +685,8 @@ func TestRenderReviewerEntryBotKeepsMarker(t *testing.T) {
 		State:     models.ReviewStateCommented,
 	})
 
-	assert.Contains(t, entry, kittyPlaceholderRune, "the avatar is drawn")
-	assert.Contains(t, stripTerminalSequences(entry), uiIcon(UIIconBot), "the bot marker is kept alongside it")
+	assert.NotContains(t, entry, "   ", "the avatar reserve is added by the caller")
+	assert.Contains(t, stripTerminalSequences(entry), uiIcon(UIIconBot), "the bot marker is kept")
 }
 
 // TestStatusUpdateGuardsStaleWidth covers info content laid out in the

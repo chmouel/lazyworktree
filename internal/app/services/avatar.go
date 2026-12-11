@@ -35,6 +35,7 @@ type AvatarImage struct {
 	URL string
 	Key string
 	PNG []byte
+	Img image.Image
 }
 
 // AvatarCache downloads and stores small PNG avatars for terminal rendering.
@@ -84,7 +85,11 @@ func (c *AvatarCache) Fetch(ctx context.Context, rawURL string) (*AvatarImage, e
 	cachePath := filepath.Join(c.dir, key+".png")
 	// #nosec G304 -- cachePath is a SHA-256 derived filename under the avatar cache directory.
 	if data, err := os.ReadFile(cachePath); err == nil && len(data) > 0 {
-		return &AvatarImage{URL: rawURL, Key: key, PNG: data}, nil
+		img, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			return nil, fmt.Errorf("decode cached avatar: %w", err)
+		}
+		return &AvatarImage{URL: rawURL, Key: key, PNG: data, Img: img}, nil
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, http.NoBody)
@@ -119,7 +124,7 @@ func (c *AvatarCache) Fetch(ctx context.Context, rawURL string) (*AvatarImage, e
 		return nil, fmt.Errorf("avatar exceeds %d bytes", c.maxBytes)
 	}
 
-	pngData, err := normaliseAvatarPNG(raw, c.maxDim)
+	pngData, img, err := normaliseAvatarPNG(raw, c.maxDim)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +134,7 @@ func (c *AvatarCache) Fetch(ctx context.Context, rawURL string) (*AvatarImage, e
 	if err := os.WriteFile(cachePath, pngData, 0o644); err != nil {
 		return nil, fmt.Errorf("write avatar cache: %w", err)
 	}
-	return &AvatarImage{URL: rawURL, Key: key, PNG: pngData}, nil
+	return &AvatarImage{URL: rawURL, Key: key, PNG: pngData, Img: img}, nil
 }
 
 func avatarCacheKey(rawURL string) string {
@@ -137,15 +142,15 @@ func avatarCacheKey(rawURL string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func normaliseAvatarPNG(raw []byte, maxDim int) ([]byte, error) {
+func normaliseAvatarPNG(raw []byte, maxDim int) ([]byte, image.Image, error) {
 	img, format, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
-		return nil, fmt.Errorf("decode avatar: %w", err)
+		return nil, nil, fmt.Errorf("decode avatar: %w", err)
 	}
 	switch format {
 	case "png", "jpeg", "gif":
 	default:
-		return nil, fmt.Errorf("unsupported avatar image format %q", format)
+		return nil, nil, fmt.Errorf("unsupported avatar image format %q", format)
 	}
 	if maxDim > 0 {
 		img = resizeNearest(img, maxDim)
@@ -153,9 +158,9 @@ func normaliseAvatarPNG(raw []byte, maxDim int) ([]byte, error) {
 	img = circleMask(img)
 	var out bytes.Buffer
 	if err := png.Encode(&out, img); err != nil {
-		return nil, fmt.Errorf("encode avatar PNG: %w", err)
+		return nil, nil, fmt.Errorf("encode avatar PNG: %w", err)
 	}
-	return out.Bytes(), nil
+	return out.Bytes(), img, nil
 }
 
 // circleMask returns an NRGBA copy of src with a circular alpha mask applied:

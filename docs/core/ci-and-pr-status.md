@@ -69,7 +69,7 @@ ci_remote: origin  # default: prefer upstream, then origin
 When a worktree branch has an associated pull or merge request, the status pane displays:
 
 - PR/MR title and number
-- The author's username, with a small round avatar badge on Kitty-compatible terminals
+- The author's username, with a small round avatar badge on terminals with a native graphics protocol
 - PR/MR state as a coloured badge (`Open`, `Merged`, or `Closed`)
 - The reviewers who have submitted a review, and what each of them decided
 - CI check results

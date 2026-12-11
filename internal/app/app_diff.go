@@ -29,11 +29,15 @@ func (m *Model) showFileDiff(sf StatusFile) tea.Cmd {
 	}
 	wt := m.state.data.filteredWts[m.state.data.selectedIndex]
 
-	return m.diffRouter().ShowFileDiff(handlers.FileDiffParams{
+	fallback := m.diffRouter().ShowFileDiff(handlers.FileDiffParams{
 		Worktree:        wt,
 		File:            sf,
 		BuildCommandEnv: m.buildCommandEnv,
 	})
+	if wt != nil && isPreviewableImagePath(sf.Filename) {
+		return m.loadWorktreeImagePreview(sf, wt, fallback)
+	}
+	return fallback
 }
 
 func (m *Model) showCommitDiff(commitSHA string, wt *models.WorktreeInfo) tea.Cmd {
@@ -44,12 +48,30 @@ func (m *Model) showCommitDiff(commitSHA string, wt *models.WorktreeInfo) tea.Cm
 	})
 }
 
-func (m *Model) showCommitFileDiff(commitSHA, filename, worktreePath string) tea.Cmd {
-	return m.diffRouter().ShowCommitFileDiff(handlers.CommitFileDiffParams{
+func (m *Model) showCommitFileDiff(commitSHA, filename, oldPath string, wt *models.WorktreeInfo) tea.Cmd {
+	worktreePath := ""
+	if wt != nil {
+		worktreePath = wt.Path
+	}
+	fallback := m.diffRouter().ShowCommitFileDiff(handlers.CommitFileDiffParams{
 		CommitSHA:    commitSHA,
 		Filename:     filename,
 		WorktreePath: worktreePath,
 	})
+	if wt != nil && isPreviewableImagePath(filename) {
+		return m.loadCommitImagePreview(commitSHA, filename, oldPath, wt, fallback)
+	}
+	return fallback
+}
+
+// commitFileOldPath returns the original path of a renamed commit file.
+func commitFileOldPath(files []models.CommitFile, filename string) string {
+	for _, f := range files {
+		if f.Filename == filename {
+			return f.OldPath
+		}
+	}
+	return ""
 }
 
 func (m *Model) diffRouter() *handlers.DiffRouter {

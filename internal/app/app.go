@@ -86,6 +86,7 @@ type (
 	}
 	statusUpdatedMsg struct {
 		info        string
+		placements  []infoAvatarPlacement
 		statusFiles []StatusFile
 		log         []commitLogEntry
 		path        string
@@ -146,9 +147,6 @@ type (
 		url   string
 		image *services.AvatarImage
 		err   error
-	}
-	avatarRegisteredMsg struct {
-		url string
 	}
 	prReviewersLoadedMsg struct {
 		token   services.ReviewerToken
@@ -420,8 +418,11 @@ type Model struct {
 	worktreeNotes map[string]models.WorktreeNote
 
 	// Runtime-only PR/MR author avatar state.
-	avatarCache  *services.AvatarCache
-	avatarStates map[string]*avatarRuntimeState
+	avatarCache          *services.AvatarCache
+	avatarStates         map[string]*avatarRuntimeState
+	imageSupport         tea.ImageSupportMsg
+	imageSupportKnown    bool
+	infoAvatarPlacements []infoAvatarPlacement
 
 	// Command palette usage history for MRU sorting
 	paletteHistory []commandPaletteUsage
@@ -679,6 +680,7 @@ func (m *Model) Init() tea.Cmd {
 	if len(m.config.DeprecationWarnings) > 0 {
 		cmds = append(cmds, func() tea.Msg { return deprecationWarningMsg{} })
 	}
+	cmds = append(cmds, tea.RequestImageSupport)
 	return tea.Batch(cmds...)
 }
 
@@ -715,6 +717,21 @@ func (m *Model) updateModel(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.debugf("window: %dx%d", msg.Width, msg.Height)
 		m.setWindowSize(msg.Width, msg.Height)
+		return m, nil
+
+	case tea.ImageSupportMsg:
+		m.debugf("image support: %s", msg.Protocol.String())
+		m.imageSupport = msg
+		m.imageSupportKnown = true
+		if wt := m.selectedWorktree(); wt != nil {
+			m.setInfoContent(wt, m.infoContentWidth)
+		}
+		if ns, ok := m.state.ui.screenManager.Current().(*screen.NoteViewScreen); ok {
+			ns.SetImageSupport(&m.imageSupport)
+		}
+		if m.avatarBadgesEnabled() {
+			return m, m.queuePRAvatarFetches()
+		}
 		return m, nil
 
 	case tea.FocusMsg:
@@ -998,15 +1015,13 @@ func (m *Model) updateModel(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case avatarLoadedMsg:
 		return m.handleAvatarLoaded(msg)
 
-	case avatarRegisteredMsg:
-		return m.handleAvatarRegistered(msg)
-
 	case statusUpdatedMsg:
 		if msg.info != "" {
 			if msg.infoWidth == m.infoContentWidth {
 				m.infoContent = msg.info
+				m.infoAvatarPlacements = msg.placements
 			} else if wt := m.selectedWorktree(); wt != nil {
-				m.infoContent = m.buildInfoContent(wt, m.infoContentWidth)
+				m.setInfoContent(wt, m.infoContentWidth)
 			}
 		}
 		m.setStatusFiles(msg.statusFiles)
@@ -1175,7 +1190,7 @@ func (m *Model) updateModel(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		// If only one file, show its diff directly without file picker
 		if len(msg.files) == 1 {
-			return m, m.showCommitFileDiff(msg.sha, msg.files[0].Filename, msg.worktreePath)
+			return m, m.showCommitFileDiff(msg.sha, msg.files[0].Filename, msg.files[0].OldPath, m.worktreeForPath(msg.worktreePath))
 		}
 		// Convert commitMeta to screen.CommitMeta
 		screenMeta := screen.CommitMeta{
@@ -1198,8 +1213,9 @@ func (m *Model) updateModel(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Set callbacks
 		sha := msg.sha
 		wtPath := msg.worktreePath
+		files := msg.files
 		commitFilesScr.OnShowFileDiff = func(filename string) tea.Cmd {
-			return m.showCommitFileDiff(sha, filename, wtPath)
+			return m.showCommitFileDiff(sha, filename, commitFileOldPath(files, filename), m.worktreeForPath(wtPath))
 		}
 		commitFilesScr.OnShowCommitDiff = func() tea.Cmd {
 			for _, w := range m.state.data.filteredWts {
@@ -1214,6 +1230,30 @@ func (m *Model) updateModel(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return nil
 		}
 		m.state.ui.screenManager.Push(commitFilesScr)
+		return m, nil
+
+	case imagePreviewLoadedMsg:
+		if len(msg.items) == 0 {
+			return m, msg.fallbackCmd
+		}
+		fallback := msg.fallbackCmd
+		ips := screen.NewImagePreviewScreen(
+			msg.title,
+			msg.subtitle,
+			msg.items,
+			m.state.view.WindowWidth,
+			m.state.view.WindowHeight,
+			m.theme,
+		)
+		ips.OnClose = func() tea.Cmd {
+			m.state.ui.screenManager.Pop()
+			return nil
+		}
+		ips.OnOpenDiff = func() tea.Cmd {
+			m.state.ui.screenManager.Pop()
+			return fallback
+		}
+		m.state.ui.screenManager.Push(ips)
 		return m, nil
 
 	case ciRerunResultMsg:

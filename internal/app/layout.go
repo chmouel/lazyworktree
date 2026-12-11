@@ -673,7 +673,7 @@ func (m *Model) syncInfoContentWidth(layout layoutDims) {
 	}
 	m.infoContentWidth = width
 	if wt := m.selectedWorktree(); wt != nil {
-		m.infoContent = m.buildInfoContent(wt, width)
+		m.setInfoContent(wt, width)
 	}
 }
 

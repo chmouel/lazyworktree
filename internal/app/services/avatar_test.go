@@ -44,6 +44,9 @@ func TestAvatarCacheFetchDownloadsAndCachesPNG(t *testing.T) {
 	if avatar == nil || len(avatar.PNG) == 0 {
 		t.Fatal("expected PNG avatar data")
 	}
+	if avatar.Img == nil {
+		t.Fatal("expected decoded avatar image on cache miss")
+	}
 	if requests != 1 {
 		t.Fatalf("expected one HTTP request, got %d", requests)
 	}
@@ -54,6 +57,9 @@ func TestAvatarCacheFetchDownloadsAndCachesPNG(t *testing.T) {
 	}
 	if avatar == nil || len(avatar.PNG) == 0 {
 		t.Fatal("expected cached PNG avatar data")
+	}
+	if avatar.Img == nil {
+		t.Fatal("expected decoded avatar image on cache hit")
 	}
 	if requests != 1 {
 		t.Fatalf("expected cache hit without another request, got %d requests", requests)
@@ -107,6 +113,9 @@ func TestAvatarCacheFetchReadsExistingCache(t *testing.T) {
 	if avatar.Key != key {
 		t.Fatalf("expected key %q, got %q", key, avatar.Key)
 	}
+	if avatar.Img == nil {
+		t.Fatal("expected decoded avatar image from disk cache")
+	}
 }
 
 func TestCircleMaskMakesCornersTransparent(t *testing.T) {
@@ -145,9 +154,12 @@ func TestNormaliseAvatarPNGAppliesCircleMask(t *testing.T) {
 		t.Fatalf("encode src png: %v", err)
 	}
 
-	out, err := normaliseAvatarPNG(buf.Bytes(), defaultAvatarMaxDim)
+	out, img, err := normaliseAvatarPNG(buf.Bytes(), defaultAvatarMaxDim)
 	if err != nil {
 		t.Fatalf("normalise avatar: %v", err)
+	}
+	if img == nil {
+		t.Fatal("expected normalised image")
 	}
 	decoded, err := png.Decode(bytes.NewReader(out))
 	if err != nil {

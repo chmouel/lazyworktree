@@ -151,27 +151,55 @@ func (m *Model) renderRightBottomPane(layout layoutDims) string {
 	return m.renderPaneBlock(4, "Commit", focused, layout.rightWidth, layout.rightBottomHeight, m.state.ui.logTable.View())
 }
 
+// topLayoutSections returns the top-layout body sections in render order and
+// the index of the bottom section
+func (m *Model) topLayoutSections(layout layoutDims) ([]string, int) {
+	sections := []string{m.renderTopPane(layout)}
+	if layout.hasAgentSessions {
+		sections = append(sections, m.topLayoutAgentRow(layout))
+	}
+	if layout.hasNotes {
+		sections = append(sections, m.topLayoutNotesRow(layout))
+	}
+	return append(sections, m.renderBottomPane(layout)), len(sections)
+}
+
+func (m *Model) topLayoutAgentRow(layout layoutDims) string {
+	agentFocused := m.state.view.FocusedPane == paneAgentSessions
+	agentBox := m.renderAgentSessionsBox(layout.agentRowInnerWidth, layout.agentRowInnerHeight)
+	return m.renderPaneBlock(6, "Agent Sessions", agentFocused, layout.width, layout.agentRowHeight, agentBox)
+}
+
+func (m *Model) topLayoutNotesRow(layout layoutDims) string {
+	notesFocused := m.state.view.FocusedPane == paneNotes
+	notesBox := m.renderNotesBox(layout.notesRowInnerWidth, layout.notesRowInnerHeight)
+	return m.renderPaneBlock(5, "Notes", notesFocused, layout.width, layout.notesRowHeight, notesBox)
+}
+
+// topLayoutSectionGap returns the separator drawn between top-layout sections:
+// one line break plus gapY blank rows
+func topLayoutSectionGap(layout layoutDims) string {
+	return strings.Repeat("\n", layout.gapY+1)
+}
+
 // renderTopLayoutBody renders the body for the top layout mode.
 func (m *Model) renderTopLayoutBody(layout layoutDims) string {
-	top := m.renderTopPane(layout)
-	bottom := m.renderBottomPane(layout)
-	gap := strings.Repeat("\n", layout.gapY)
-	if layout.hasAgentSessions || layout.hasNotes {
-		parts := []string{top}
-		if layout.hasAgentSessions {
-			agentFocused := m.state.view.FocusedPane == paneAgentSessions
-			agentBox := m.renderAgentSessionsBox(layout.agentRowInnerWidth, layout.agentRowInnerHeight)
-			parts = append(parts, m.renderPaneBlock(6, "Agent Sessions", agentFocused, layout.width, layout.agentRowHeight, agentBox))
-		}
-		if layout.hasNotes {
-			notesFocused := m.state.view.FocusedPane == paneNotes
-			notesBox := m.renderNotesBox(layout.notesRowInnerWidth, layout.notesRowInnerHeight)
-			parts = append(parts, m.renderPaneBlock(5, "Notes", notesFocused, layout.width, layout.notesRowHeight, notesBox))
-		}
-		parts = append(parts, bottom)
-		return strings.Join(parts, gap)
+	sections, _ := m.topLayoutSections(layout)
+	return strings.Join(sections, topLayoutSectionGap(layout))
+}
+
+// topLayoutInfoRow returns the body-relative row of the Info pane in top
+// layout, stacking the sections above it with exactly the separators
+// renderTopLayoutBody draws
+func (m *Model) topLayoutInfoRow(layout layoutDims) int {
+	row := lipgloss.Height(m.renderTopPane(layout)) + layout.gapY
+	if layout.hasAgentSessions {
+		row += lipgloss.Height(m.topLayoutAgentRow(layout)) + layout.gapY
 	}
-	return lipgloss.JoinVertical(lipgloss.Left, top, gap, bottom)
+	if layout.hasNotes {
+		row += lipgloss.Height(m.topLayoutNotesRow(layout)) + layout.gapY
+	}
+	return row
 }
 
 // renderTopPane renders the full-width worktree pane at the top.

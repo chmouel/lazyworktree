@@ -121,6 +121,6 @@ func (m *Model) handlePRReviewersLoaded(msg prReviewersLoadedMsg) (tea.Model, te
 	if prReviewerKey(wt) != msg.token.Key() {
 		return m, nil
 	}
-	m.infoContent = m.buildInfoContent(wt, m.infoContentWidth)
+	m.setInfoContent(wt, m.infoContentWidth)
 	return m, m.queuePRAvatarFetches()
 }

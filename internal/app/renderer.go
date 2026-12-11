@@ -1,12 +1,14 @@
 package app
 
 import (
+	"image"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/chmouel/lazyworktree/internal/app/screen"
+	"github.com/chmouel/lazyworktree/internal/app/state"
 )
 
 // View renders the active screen for the Bubble Tea program.
@@ -80,6 +82,24 @@ func (m *Model) View() tea.View {
 		case screen.TypeNoteView:
 			if ns, ok := scr.(*screen.NoteViewScreen); ok {
 				ns.Resize(m.state.view.WindowWidth, m.state.view.WindowHeight)
+				rendered, popupX, popupY := m.overlayPopupOrigin(baseView, scr.View(), 2)
+				v.SetContent(rendered)
+				v.Images = ns.Images(popupX, popupY)
+				return v
+			}
+			v.SetContent(m.overlayPopup(baseView, scr.View(), 2))
+			return v
+		case screen.TypeImagePreview:
+			if ips, ok := scr.(*screen.ImagePreviewScreen); ok {
+				ips.Resize(m.state.view.WindowWidth, m.state.view.WindowHeight)
+				rendered, popupX, popupY := m.overlayPopupOrigin(baseView, scr.View(), 2)
+				var support *tea.ImageSupportMsg
+				if m.imageSupportKnown {
+					support = &m.imageSupport
+				}
+				v.SetContent(rendered)
+				v.Images = ips.Images(popupX, popupY, support)
+				return v
 			}
 			v.SetContent(m.overlayPopup(baseView, scr.View(), 2))
 			return v
@@ -110,22 +130,144 @@ func (m *Model) View() tea.View {
 	}
 
 	v.SetContent(baseView)
+	v.Images = m.infoAvatarImages(layout, lipgloss.Height(header), layout.filterHeight)
 	return v
+}
+
+// infoAvatarImages places the reserved avatar badges in screen space. The Info
+// pane is a bordered, padded block around an inner box with its own border,
+// padding and a title line, so the viewport origin is offset by both frames.
+func (m *Model) infoAvatarImages(layout layoutDims, headerHeight, filterHeight int) []tea.Image {
+	if len(m.infoAvatarPlacements) == 0 {
+		return nil
+	}
+	vpX, vpY, vpW, vpH, ok := m.infoViewportScreenRect(layout, headerHeight, filterHeight)
+	if !ok || vpW <= 0 || vpH <= 0 {
+		return nil
+	}
+	clip := image.Rect(vpX, vpY, vpX+vpW, vpY+vpH)
+	offset := m.state.ui.infoViewport.YOffset()
+	lines := strings.Split(m.state.ui.infoViewport.GetContent(), "\n")
+	if len(lines) == 1 && lines[0] == "" {
+		lines = nil
+	}
+	images := make([]tea.Image, 0, len(m.infoAvatarPlacements))
+	for _, placement := range m.infoAvatarPlacements {
+		img := m.avatarImageReady(placement.url)
+		if img == nil || img.Img == nil {
+			continue
+		}
+		visualRow, visualCol := infoVisualPosition(lines, vpW, placement.line, placement.col)
+		row := vpY + visualRow - offset
+		col := vpX + visualCol
+		if row < vpY || row >= vpY+vpH || col+2 <= vpX || col >= vpX+vpW {
+			continue
+		}
+		images = append(images, tea.Image{
+			Image:  img.Img,
+			Key:    img.Key,
+			X:      col,
+			Y:      row,
+			Width:  2,
+			Height: 1,
+			Fit:    tea.FitContain,
+			Clip:   &clip,
+		})
+	}
+	return images
+}
+
+// infoVisualPosition maps a logical line and column in the Info content to the
+// visual row and column the soft-wrapped viewport draws it at, where a line
+// wider than the viewport occupies ceil(width/vpWidth) rows
+func infoVisualPosition(lines []string, vpWidth, line, col int) (int, int) {
+	if vpWidth <= 0 {
+		return line, col
+	}
+	row := 0
+	for i := range min(line, len(lines)) {
+		row += infoVisualLineHeight(lines[i], vpWidth)
+	}
+	return row + col/vpWidth, col % vpWidth
+}
+
+func infoVisualLineHeight(line string, vpWidth int) int {
+	width := ansi.StringWidth(line)
+	if width <= vpWidth {
+		return 1
+	}
+	return (width + vpWidth - 1) / vpWidth
+}
+
+// infoViewportScreenRect returns the screen-space rectangle of the Info
+// viewport for the current layout and focus state.
+func (m *Model) infoViewportScreenRect(layout layoutDims, headerHeight, filterHeight int) (int, int, int, int, bool) {
+	const (
+		// paneInset is the pane block's left border plus its horizontal padding.
+		paneInset = 2
+		// boxInset is the inner box's left border plus its horizontal padding.
+		boxInset = 2
+		// boxVerticalInset is the inner box's top border plus the title line.
+		boxVerticalInset = 2
+		// paneTopBorder is the pane block's single top border line.
+		paneTopBorder = 1
+	)
+
+	bodyTop := headerHeight + filterHeight
+	zoomed := m.state.view.ZoomedPane
+	if zoomed == paneGitStatus && !layout.hasGitStatus {
+		zoomed = -1
+	}
+
+	var paneX, paneY, boxWidth, boxHeight int
+	switch {
+	case zoomed >= 0:
+		if zoomed != paneInfo {
+			return 0, 0, 0, 0, false
+		}
+		paneX = 0
+		paneY = bodyTop
+		boxWidth = layout.rightInnerWidth
+		boxHeight = layout.rightTopInnerHeight
+	case layout.layoutMode == state.LayoutTop:
+		paneX = 0
+		paneY = bodyTop + m.topLayoutInfoRow(layout)
+		boxWidth = layout.bottomLeftInnerWidth
+		boxHeight = layout.bottomLeftInnerHeight
+	default:
+		paneX = layout.leftWidth + layout.gapX
+		paneY = bodyTop
+		boxWidth = layout.rightInnerWidth
+		boxHeight = layout.rightTopInnerHeight
+	}
+
+	vpX := paneX + paneInset + boxInset
+	vpY := paneY + paneTopBorder + boxVerticalInset
+	vpW := boxWidth - paneInset - boxInset
+	vpH := boxHeight - boxVerticalInset - 1
+	return vpX, vpY, vpW, vpH, true
 }
 
 // overlayPopup overlays a popup on top of the base view, preserving
 // the portions of the base that fall outside the popup bounds so that
 // underlying box borders remain visible.
 func (m *Model) overlayPopup(base, popup string, marginTop int) string {
+	rendered, _, _ := m.overlayPopupOrigin(base, popup, marginTop)
+	return rendered
+}
+
+// overlayPopupOrigin overlays a popup and returns the popup's top-left
+// coordinate so screen-space images can share the exact same origin.
+func (m *Model) overlayPopupOrigin(base, popup string, marginTop int) (string, int, int) {
 	if base == "" || popup == "" {
-		return base
+		return base, 0, 0
 	}
 
 	baseLines := strings.Split(base, "\n")
 	popupLines := strings.Split(popup, "\n")
 
 	if len(baseLines) == 0 {
-		return popup
+		return popup, 0, 0
 	}
 
 	baseWidth := lipgloss.Width(baseLines[0])
@@ -149,7 +291,7 @@ func (m *Model) overlayPopup(base, popup string, marginTop int) string {
 		baseLines[row] = lineStyle.Render(leftPart + line + rightPart)
 	}
 
-	return strings.Join(baseLines, "\n")
+	return strings.Join(baseLines, "\n"), leftPad, marginTop
 }
 
 // truncateToHeight ensures output doesn't exceed maxLines.

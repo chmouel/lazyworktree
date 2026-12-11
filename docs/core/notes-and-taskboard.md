@@ -45,6 +45,12 @@ The info pane renders common markdown elements, including:
 - inline code and fenced code blocks (syntax highlighted with delta)
 - links (highlighted)
 
+Standalone local image lines such as `![screenshot](docs/shot.png)` render inline
+in the Worktree Notes viewer on image-capable terminals. Supported formats are
+`.png`, `.jpg`, `.jpeg`, and `.gif`; paths resolve relative to the worktree root
+or `~/`. Images are clipped to the viewport as you scroll. Remote URLs and
+missing files remain as ordinary text.
+
 Uppercase tags like `TODO`, `FIXME`, and `WARNING:` are highlighted (outside fenced code blocks).
 
 ## Taskboard

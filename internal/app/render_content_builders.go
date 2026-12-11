@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/chmouel/lazyworktree/internal/models"
 	"github.com/chmouel/lazyworktree/internal/utils"
 )
@@ -77,12 +78,25 @@ func (m *Model) infoSectionDivider(width int) string {
 	return m.renderStyles.infoDividerStyle.Render(strings.Repeat("─", w))
 }
 
-// buildInfoContent builds the info content string for a worktree. It is pure:
-// some callers run it from a background command, so it must not touch the
-// model. The width it should lay out for is passed in by the caller.
+// buildInfoContent builds the info content string for a worktree without
+// touching the model, so a background command may call it
 func (m *Model) buildInfoContent(wt *models.WorktreeInfo, contentWidth int) string {
+	content, _ := m.buildInfoContentWithPlacements(wt, contentWidth)
+	return content
+}
+
+// setInfoContent rebuilds the info pane, storing the content and the avatar
+// placements reserved within it together
+func (m *Model) setInfoContent(wt *models.WorktreeInfo, contentWidth int) {
+	m.infoContent, m.infoAvatarPlacements = m.buildInfoContentWithPlacements(wt, contentWidth)
+}
+
+// buildInfoContentWithPlacements builds the info content string for a worktree
+// along with the screen cells reserved for avatar badges
+func (m *Model) buildInfoContentWithPlacements(wt *models.WorktreeInfo, contentWidth int) (string, []infoAvatarPlacement) {
+	var placements []infoAvatarPlacement
 	if wt == nil {
-		return errNoWorktreeSelected
+		return errNoWorktreeSelected, nil
 	}
 	// Consider any worktree on the same branch as the main worktree as a main-branch view.
 	isMainBranch := wt.IsMain
@@ -148,8 +162,8 @@ func (m *Model) buildInfoContent(wt *models.WorktreeInfo, contentWidth int) stri
 				authorText = iconPrefix(UIIconBot, m.config.IconsEnabled()) + authorText
 			}
 			authorText = renderStyle.Render(authorText)
-			if badge := m.renderAvatarBadge(wt.PR); badge != "" {
-				authorText = badge + " " + authorText
+			if m.avatarImageReady(wt.PR.AuthorAvatarURL) != nil {
+				authorText = "   " + authorText
 			}
 		}
 		prLabelStyle := lipgloss.NewStyle().Foreground(m.theme.Accent).Bold(true) // Accent for PR prominence
@@ -161,11 +175,23 @@ func (m *Model) buildInfoContent(wt *models.WorktreeInfo, contentWidth int) stri
 		}
 		prPrefix := prLabelStyle.Render(prHeading) + authorText
 		infoLines = append(infoLines, m.infoSectionDivider(30))
+		if m.avatarImageReady(wt.PR.AuthorAvatarURL) != nil {
+			placements = append(placements, infoAvatarPlacement{
+				url:  wt.PR.AuthorAvatarURL,
+				line: len(infoLines),
+				col:  ansi.StringWidth(prLabelStyle.Render(prHeading)),
+			})
+		}
 		infoLines = append(infoLines, prPrefix)
 		infoLines = append(infoLines, fmt.Sprintf("  %s ", wt.PR.Title))
 		// // URL styled with cyan for consistency
 		infoLines = append(infoLines, fmt.Sprintf("  %s", wt.PR.URL))
-		if reviewers := m.renderReviewersLine(wt, contentWidth); reviewers != "" {
+		if reviewers, reviewerPlacements := m.renderReviewersLine(wt, contentWidth); reviewers != "" {
+			line := len(infoLines)
+			for _, placement := range reviewerPlacements {
+				placement.line = line
+				placements = append(placements, placement)
+			}
 			infoLines = append(infoLines, reviewers)
 		}
 	} else if wt.PR == nil && !m.config.DisablePR && wt.HasUpstream {
@@ -253,7 +279,7 @@ func (m *Model) buildInfoContent(wt *models.WorktreeInfo, contentWidth int) stri
 		}
 	}
 
-	return strings.Join(infoLines, "\n")
+	return strings.Join(infoLines, "\n"), placements
 }
 
 // aggregateCIConclusion computes the overall CI status from a slice of checks.

@@ -57,7 +57,7 @@ func parseStatusFiles(statusRaw string) []StatusFile {
 			continue
 		}
 
-		var status, filename string
+		var status, filename, oldPath string
 		var isUntracked bool
 
 		switch fields[0] {
@@ -77,12 +77,16 @@ func parseStatusFiles(statusRaw string) []StatusFile {
 			}
 			status = fields[1]
 			filename = fields[9]
+			if len(fields) >= 11 && strings.HasPrefix(fields[8], "R") {
+				oldPath = fields[10]
+			}
 		default:
 			continue // Skip unhandled entry types
 		}
 
 		parsedFiles = append(parsedFiles, StatusFile{
 			Filename:    filename,
+			OldPath:     oldPath,
 			Status:      status,
 			IsUntracked: isUntracked,
 		})

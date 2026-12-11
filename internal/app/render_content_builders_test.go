@@ -1,13 +1,16 @@
 package app
 
 import (
+	"image"
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/chmouel/lazyworktree/internal/app/services"
 	"github.com/chmouel/lazyworktree/internal/config"
 	"github.com/chmouel/lazyworktree/internal/models"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func newModelForRenderTest(t *testing.T) *Model {
@@ -128,6 +131,15 @@ func TestRenderStatusFiles_DirectoryGrouping(t *testing.T) {
 	assert.Contains(t, result, "b.go")
 }
 
+func testAvatarImage(rawURL, key string) *services.AvatarImage {
+	return &services.AvatarImage{
+		URL: rawURL,
+		Key: key,
+		PNG: []byte("png"),
+		Img: image.NewRGBA(image.Rect(0, 0, 2, 2)),
+	}
+}
+
 func TestBuildInfoContentAvatarBadgeFallbackWhenDisabled(t *testing.T) {
 	cfg := &config.AppConfig{WorktreeDir: t.TempDir(), AvatarBadges: "never"}
 	m := NewModel(cfg, "")
@@ -147,7 +159,8 @@ func TestBuildInfoContentAvatarBadgeFallbackWhenDisabled(t *testing.T) {
 	info := m.buildInfoContent(wt, 60)
 
 	assert.Contains(t, stripTerminalSequences(info), "PR #42 by alice")
-	assert.NotContains(t, info, kittyPlaceholderRune)
+	assert.NotContains(t, info, "   @alice")
+	assert.Empty(t, m.infoAvatarPlacements)
 }
 
 func TestBuildInfoContentRendersAvatarBadgeWhenLoaded(t *testing.T) {
@@ -155,9 +168,8 @@ func TestBuildInfoContentRendersAvatarBadgeWhenLoaded(t *testing.T) {
 	m := NewModel(cfg, "")
 	avatarURL := "https://example.com/alice.png"
 	m.avatarStates[avatarURL] = &avatarRuntimeState{
-		status:     avatarStateLoaded,
-		registered: true,
-		image:      &services.AvatarImage{URL: avatarURL, Key: "alice", PNG: []byte("png")},
+		status: avatarStateLoaded,
+		image:  testAvatarImage(avatarURL, "alice"),
 	}
 	wt := &models.WorktreeInfo{
 		Path:   t.TempDir(),
@@ -172,35 +184,14 @@ func TestBuildInfoContentRendersAvatarBadgeWhenLoaded(t *testing.T) {
 		},
 	}
 
-	info := m.buildInfoContent(wt, 60)
+	m.setInfoContent(wt, 60)
 
-	assert.Contains(t, info, kittyPlaceholderRune)
-	assert.Contains(t, stripTerminalSequences(info), "alice")
-}
-
-func TestKittyRegisterAvatarBuildsQuietVirtualPlacement(t *testing.T) {
-	t.Setenv("TMUX", "")
-	image := &services.AvatarImage{Key: "alice", PNG: []byte(strings.Repeat("a", 5000))}
-
-	seq := kittyRegisterAvatar(image)
-
-	assert.Contains(t, seq, "\x1b_Ga=T,f=100")
-	assert.Contains(t, seq, "c=2")
-	assert.Contains(t, seq, "r=1")
-	assert.Contains(t, seq, "U=1")
-	assert.Contains(t, seq, "q=2")
-	assert.Contains(t, seq, "m=1")
-	assert.NotContains(t, seq, "a=p")
-}
-
-func TestKittyRegisterAvatarWrapsGraphicsForTmux(t *testing.T) {
-	t.Setenv("TMUX", "/tmp/tmux-1000/default,123,0")
-	image := &services.AvatarImage{Key: "alice", PNG: []byte("png")}
-
-	seq := kittyRegisterAvatar(image)
-
-	assert.True(t, strings.HasPrefix(seq, "\x1bPtmux;\x1b\x1b_Ga=T"))
-	assert.True(t, strings.HasSuffix(seq, "\x1b\\"))
+	info := m.infoContent
+	assert.Contains(t, stripTerminalSequences(info), "   alice")
+	require.Len(t, m.infoAvatarPlacements, 1)
+	placement := m.infoAvatarPlacements[0]
+	assert.Equal(t, avatarURL, placement.url)
+	assert.Equal(t, "   ", stripTerminalSequences(ansi.Cut(strings.Split(info, "\n")[placement.line], placement.col, placement.col+3)))
 }
 
 func TestHandleAvatarLoadedRefreshesSelectedInfo(t *testing.T) {
@@ -225,16 +216,13 @@ func TestHandleAvatarLoadedRefreshesSelectedInfo(t *testing.T) {
 
 	updated, cmd := m.handleAvatarLoaded(avatarLoadedMsg{
 		url:   avatarURL,
-		image: &services.AvatarImage{URL: avatarURL, Key: "alice", PNG: []byte("png")},
+		image: testAvatarImage(avatarURL, "alice"),
 	})
 
-	assert.NotNil(t, cmd)
-	updatedModel := updated.(*Model)
-	assert.NotContains(t, updatedModel.infoContent, kittyPlaceholderRune)
-
-	updated, cmd = updatedModel.handleAvatarRegistered(avatarRegisteredMsg{url: avatarURL})
 	assert.Nil(t, cmd)
-	assert.Contains(t, updated.(*Model).infoContent, kittyPlaceholderRune)
+	updatedModel := updated.(*Model)
+	assert.Contains(t, stripTerminalSequences(updatedModel.infoContent), "   alice")
+	require.Len(t, updatedModel.infoAvatarPlacements, 1)
 }
 
 func TestChangeRequestLabelForURL(t *testing.T) {
@@ -363,7 +351,7 @@ func TestRenderInfoBoxShowsPRStateBadgeInHeader(t *testing.T) {
 	m.state.data.filteredWts = []*models.WorktreeInfo{wt}
 	m.state.data.selectedIndex = 0
 	m.state.ui.worktreeTable.SetCursor(0)
-	m.infoContent = m.buildInfoContent(wt, 60)
+	m.setInfoContent(wt, 60)
 
 	result := stripTerminalSequences(m.renderInfoBox(80, 10))
 
@@ -381,7 +369,7 @@ func TestRenderInfoBoxHidesPRStateBadgeWhenNoPRExists(t *testing.T) {
 	m.state.data.filteredWts = []*models.WorktreeInfo{wt}
 	m.state.data.selectedIndex = 0
 	m.state.ui.worktreeTable.SetCursor(0)
-	m.infoContent = m.buildInfoContent(wt, 60)
+	m.setInfoContent(wt, 60)
 
 	result := stripTerminalSequences(m.renderInfoBox(80, 10))
 

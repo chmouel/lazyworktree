@@ -366,7 +366,7 @@ func (m *Model) updateDetailsView() tea.Cmd {
 	m.refreshSelectedWorktreeNotesPane()
 	m.refreshSelectedWorktreeAgentSessionsPane()
 	if !m.worktreesLoaded {
-		m.infoContent = m.buildInfoContent(wt, m.infoContentWidth)
+		m.setInfoContent(wt, m.infoContentWidth)
 		if m.statusContent == "" || m.statusContent == "Loading..." {
 			m.statusContent = loadingRefreshWorktrees
 		}
@@ -400,8 +400,10 @@ func (m *Model) updateDetailsView() tea.Cmd {
 				isUnmerged:     unmerged[sha],
 			})
 		}
+		info, placements := m.buildInfoContentWithPlacements(wt, infoWidth)
 		return statusUpdatedMsg{
-			info:        m.buildInfoContent(wt, infoWidth),
+			info:        info,
+			placements:  placements,
 			infoWidth:   infoWidth,
 			statusFiles: parseStatusFiles(statusRaw),
 			log:         logEntries,

@@ -68,7 +68,7 @@ By default the pane shows only sessions with confirmed live agent processes; pre
 
 ### Git Status Pane
 
-- `Enter`: toggle collapse or expansion, or show diffs
+- `Enter`: toggle collapse or expansion, or show diffs. On a `.png`, `.jpg`, `.jpeg`, or `.gif` file, it opens an in-app image preview instead (also available from the Commit Files screen). Before and After versions appear side by side when both exist; `Tab` cycles views, `d` opens the external text diff pager, and `q`/`Esc` closes.
 - `e`: open the file in an editor
 - `s`: stage or unstage files and directories
 - `d`: show the full diff in a pager

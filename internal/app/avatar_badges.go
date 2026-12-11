@@ -1,9 +1,6 @@
 package app
 
 import (
-	"crypto/sha256"
-	"encoding/base64"
-	"fmt"
 	"os"
 	"strings"
 
@@ -16,18 +13,20 @@ const (
 	avatarStateFetching = "fetching"
 	avatarStateLoaded   = "loaded"
 	avatarStateError    = "error"
-
-	kittyChunkSize       = 4096
-	kittyPlaceholderRune = "\U0010EEEE"
-	kittyCombiningZero   = "\u0305"
-	kittyCombiningOne    = "\u030d"
 )
 
 type avatarRuntimeState struct {
-	image      *services.AvatarImage
-	status     string
-	err        string
-	registered bool
+	image  *services.AvatarImage
+	status string
+	err    string
+}
+
+// infoAvatarPlacement records where an avatar badge is reserved in the Info
+// pane content, in display cells.
+type infoAvatarPlacement struct {
+	url  string
+	line int
+	col  int
 }
 
 func (m *Model) avatarBadgesEnabled() bool {
@@ -40,26 +39,37 @@ func (m *Model) avatarBadgesEnabled() bool {
 	case "always":
 		return true
 	default:
-		return kittyCompatibleTerminal()
+		if m.imageSupportKnown {
+			return m.imageSupport.Protocol != tea.ImageProtocolHalfBlocks
+		}
+		return nativeImageTerminal()
 	}
 }
 
-func kittyCompatibleTerminal() bool {
+// nativeImageTerminal guesses whether the terminal can draw images natively,
+// before Bubble Tea has reported its image support.
+func nativeImageTerminal() bool {
 	env := func(key string) string {
 		return strings.ToLower(strings.TrimSpace(os.Getenv(key)))
 	}
+	term := env("TERM")
+	program := env("TERM_PROGRAM")
 	switch {
 	case env("KITTY_WINDOW_ID") != "":
 		return true
 	case env("WEZTERM_EXECUTABLE") != "":
 		return true
-	case strings.Contains(env("TERM_PROGRAM"), "kitty"):
+	case strings.Contains(program, "kitty"),
+		strings.Contains(program, "wezterm"),
+		strings.Contains(program, "ghostty"),
+		strings.Contains(program, "iterm"):
 		return true
-	case strings.Contains(env("TERM_PROGRAM"), "wezterm"):
-		return true
-	case strings.Contains(env("TERM_PROGRAM"), "ghostty"):
-		return true
-	case strings.Contains(env("TERM"), "xterm-kitty"):
+	case strings.Contains(term, "kitty"),
+		strings.Contains(term, "ghostty"),
+		strings.Contains(term, "foot"),
+		strings.Contains(term, "mintty"),
+		strings.Contains(term, "rio"),
+		strings.Contains(term, "contour"):
 		return true
 	default:
 		return false
@@ -134,7 +144,7 @@ func (m *Model) handleAvatarLoaded(msg avatarLoadedMsg) (tea.Model, tea.Cmd) {
 		m.debugf("avatar badge fetch failed for %s: %v", msg.url, msg.err)
 		return m, nil
 	}
-	if msg.image == nil || len(msg.image.PNG) == 0 {
+	if msg.image == nil || len(msg.image.PNG) == 0 || msg.image.Img == nil {
 		state.status = avatarStateError
 		state.err = "avatar image is empty"
 		m.avatarStates[msg.url] = state
@@ -145,20 +155,8 @@ func (m *Model) handleAvatarLoaded(msg avatarLoadedMsg) (tea.Model, tea.Cmd) {
 	state.status = avatarStateLoaded
 	state.image = msg.image
 	m.avatarStates[msg.url] = state
-	return m, tea.Sequence(
-		tea.Raw(kittyRegisterAvatar(msg.image)),
-		func() tea.Msg { return avatarRegisteredMsg{url: msg.url} },
-	)
-}
-
-func (m *Model) handleAvatarRegistered(msg avatarRegisteredMsg) (tea.Model, tea.Cmd) {
-	state, ok := m.avatarStates[msg.url]
-	if !ok || state.status != avatarStateLoaded || state.image == nil {
-		return m, nil
-	}
-	state.registered = true
 	if wt := m.selectedWorktree(); wt != nil && m.selectedUsesAvatarURL(wt, msg.url) {
-		m.infoContent = m.buildInfoContent(wt, m.infoContentWidth)
+		m.setInfoContent(wt, m.infoContentWidth)
 	}
 	return m, nil
 }
@@ -177,76 +175,19 @@ func (m *Model) selectedUsesAvatarURL(wt *models.WorktreeInfo, url string) bool 
 	return false
 }
 
-func (m *Model) renderAvatarBadge(pr *models.PRInfo) string {
-	if pr == nil {
-		return ""
-	}
-	return m.renderAvatarBadgeForURL(pr.AuthorAvatarURL)
-}
-
-// renderAvatarBadgeForURL renders the round avatar for an already-downloaded
-// and registered image, or an empty string when there is nothing to show.
-func (m *Model) renderAvatarBadgeForURL(rawURL string) string {
+// avatarImageReady returns the loaded avatar for a URL when badges are enabled
+// and the picture has been decoded, or nil when there is nothing to draw.
+func (m *Model) avatarImageReady(rawURL string) *services.AvatarImage {
 	if !m.avatarBadgesEnabled() {
-		return ""
+		return nil
 	}
 	url := strings.TrimSpace(rawURL)
 	if url == "" || m.avatarStates == nil {
-		return ""
+		return nil
 	}
 	state, ok := m.avatarStates[url]
-	if !ok || state.status != avatarStateLoaded || state.image == nil || !state.registered {
-		return ""
+	if !ok || state.status != avatarStateLoaded || state.image == nil || state.image.Img == nil {
+		return nil
 	}
-	return kittyAvatarPlaceholder(kittyImageID(state.image.Key))
-}
-
-func kittyRegisterAvatar(image *services.AvatarImage) string {
-	if image == nil || len(image.PNG) == 0 {
-		return ""
-	}
-	imageID := kittyImageID(image.Key)
-	data := base64.StdEncoding.EncodeToString(image.PNG)
-	var b strings.Builder
-	for start := 0; start < len(data); start += kittyChunkSize {
-		end := min(start+kittyChunkSize, len(data))
-		more := 0
-		if end < len(data) {
-			more = 1
-		}
-		if start == 0 {
-			fmt.Fprintf(&b, "\x1b_Ga=T,f=100,i=%d,c=2,r=1,U=1,q=2,m=%d;%s\x1b\\", imageID, more, data[start:end])
-		} else {
-			fmt.Fprintf(&b, "\x1b_Gm=%d;%s\x1b\\", more, data[start:end])
-		}
-	}
-	return wrapKittyGraphicsSequence(b.String())
-}
-
-func wrapKittyGraphicsSequence(seq string) string {
-	if seq == "" || strings.TrimSpace(os.Getenv("TMUX")) == "" {
-		return seq
-	}
-	return "\x1bPtmux;" + strings.ReplaceAll(seq, "\x1b", "\x1b\x1b") + "\x1b\\"
-}
-
-func kittyAvatarPlaceholder(imageID uint32) string {
-	r := (imageID >> 16) & 0xff
-	g := (imageID >> 8) & 0xff
-	b := imageID & 0xff
-	return fmt.Sprintf(
-		"\x1b[38;2;%d;%d;%dm%s%s%s%s%s%s\x1b[39m",
-		r, g, b,
-		kittyPlaceholderRune, kittyCombiningZero, kittyCombiningZero,
-		kittyPlaceholderRune, kittyCombiningZero, kittyCombiningOne,
-	)
-}
-
-func kittyImageID(key string) uint32 {
-	sum := sha256.Sum256([]byte(key))
-	id := uint32(sum[0])<<16 | uint32(sum[1])<<8 | uint32(sum[2])
-	if id == 0 {
-		return 1
-	}
-	return id
+	return state.image
 }

@@ -74,7 +74,7 @@ theme: dracula
 icon_set: nerd-font-v3
 
 # Tiny PR/MR author and reviewer avatar badges in the Info pane.
-# Options: "auto" (Kitty-compatible terminals), "never", "always"
+# Options: "auto" (terminals with native image support), "never", "always"
 avatar_badges: auto
 
 # Reviewers who have submitted a review on the selected PR/MR, shown in the
