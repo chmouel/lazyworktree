@@ -74,8 +74,8 @@ type herdrCreateFixture struct {
 
 func newHerdrCreateFixture(t *testing.T) *herdrCreateFixture {
 	t.Helper()
-	f := &herdrCreateFixture{repo: t.TempDir(), log: filepath.Join(t.TempDir(), "herdr.log")}
-	f.wtPath = filepath.Join(t.TempDir(), "feat")
+	f := &herdrCreateFixture{repo: realTempDir(t), log: filepath.Join(realTempDir(t), "herdr.log")}
+	f.wtPath = filepath.Join(realTempDir(t), "feat")
 	t.Setenv("HERDR_TEST_LOG", f.log)
 	t.Setenv("HERDR_SESSION", "")
 	t.Setenv("HERDR_SOCKET_PATH", "")
@@ -90,6 +90,17 @@ func newHerdrCreateFixture(t *testing.T) *herdrCreateFixture {
 		Warn: func(message string) { f.warnings = append(f.warnings, message) },
 	}
 	return f
+}
+
+// realTempDir returns a temporary directory with symlinks resolved. Herdr
+// commands carry real paths, which differ from t.TempDir() on macOS where
+// /var is a symlink to /private/var.
+func realTempDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	resolved, err := filepath.EvalSymlinks(dir)
+	require.NoError(t, err)
+	return resolved
 }
 
 func (f *herdrCreateFixture) git(t *testing.T, args ...string) string {

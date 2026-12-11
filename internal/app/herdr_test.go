@@ -435,6 +435,13 @@ func TestCreateHerdrLayoutGroupsWorktreeUnderRepository(t *testing.T) {
 		t.Skip("git not available")
 	}
 	root := t.TempDir()
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatalf("resolve temp dir: %v", err)
+	}
+	// Herdr commands carry real paths, which differ from t.TempDir() on macOS
+	// where /var is a symlink to /private/var.
+	root = resolvedRoot
 	repo := filepath.Join(root, "repo")
 	wtPath := filepath.Join(root, "feat")
 	runGit(t, root, "init", "-q", repo)

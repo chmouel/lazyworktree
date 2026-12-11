@@ -58,6 +58,8 @@ var (
 	writeOutputSelectionFunc                       = writeOutputSelection
 	runCreateExecFunc        runCreateExecFuncType = runCreateExec
 	runTmuxScriptFunc                              = runTmuxScript
+	runZellijScriptFunc                            = runZellijScript
+	attachZellijSessionFunc                        = attachZellijSession
 )
 
 // handleSubcommandCompletion checks if completion is being requested and outputs flags.
@@ -1964,15 +1966,7 @@ func executeZellijAction(ctx context.Context, zellijCfg *config.TmuxCommand, con
 	script := multiplexer.BuildZellijScript(sessionName, zellijCfg, layoutPaths)
 
 	// Execute script
-	// #nosec G204 -- command is built from user-configured zellij session settings
-	execCmd := exec.CommandContext(ctx, "bash", "-lc", script)
-	execCmd.Dir = wt.Path
-	execCmd.Env = services.AppendCommandEnv(os.Environ(), env)
-	execCmd.Stdin = os.Stdin
-	execCmd.Stdout = os.Stdout
-	execCmd.Stderr = os.Stderr
-
-	if err := execCmd.Run(); err != nil {
+	if err := runZellijScriptFunc(ctx, script, wt.Path, env); err != nil {
 		return err
 	}
 
@@ -1982,8 +1976,24 @@ func executeZellijAction(ctx context.Context, zellijCfg *config.TmuxCommand, con
 		return nil
 	}
 
+	return attachZellijSessionFunc(ctx, finalSession)
+}
+
+func runZellijScript(ctx context.Context, script, dir string, env map[string]string) error {
+	// #nosec G204 -- command is built from user-configured zellij session settings
+	execCmd := exec.CommandContext(ctx, "bash", "-lc", script)
+	execCmd.Dir = dir
+	execCmd.Env = services.AppendCommandEnv(os.Environ(), env)
+	execCmd.Stdin = os.Stdin
+	execCmd.Stdout = os.Stdout
+	execCmd.Stderr = os.Stderr
+
+	return execCmd.Run()
+}
+
+func attachZellijSession(ctx context.Context, session string) error {
 	// #nosec G204 G702 -- zellij session name comes from user configuration
-	attachCmd := exec.CommandContext(ctx, "zellij", "attach", finalSession)
+	attachCmd := exec.CommandContext(ctx, "zellij", "attach", session)
 	attachCmd.Stdin = os.Stdin
 	attachCmd.Stdout = os.Stdout
 	attachCmd.Stderr = os.Stderr

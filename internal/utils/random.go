@@ -514,7 +514,7 @@ func randomWord(list []string) string {
 	limit := big.NewInt(int64(len(list)))
 	idx, err := rand.Int(rand.Reader, limit)
 	if err != nil {
-		return list[0]
+		return list[0] // #nosec G602 -- the empty list is handled above
 	}
 	return list[int(idx.Int64())]
 }
