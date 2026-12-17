@@ -38,7 +38,8 @@ Reads `~/.config/lazyworktree/config.yaml`. Example (also in [`config.example.ya
 ```yaml
 worktree_dir: ~/.local/share/worktrees
 sort_mode: switched  # Options: "path", "active" (commit date), "switched" (last accessed)
-layout: default      # Pane arrangement: "default" or "top"
+layout: default      # Pane arrangement: "default", "top", or "compact"
+auto_compact: true   # Automatically use compact single-pane layout below 80 columns
 auto_refresh: true
 refresh_interval: 10  # Seconds
 disable_pr: false     # Disable all PR/MR fetching and display (default: false)

@@ -1296,6 +1296,40 @@ func TestParseConfig(t *testing.T) {
 			},
 		},
 		{
+			name: "layout compact",
+			data: map[string]interface{}{
+				"layout": "compact",
+			},
+			validate: func(t *testing.T, cfg *AppConfig) {
+				assert.Equal(t, "compact", cfg.Layout)
+			},
+		},
+		{
+			name: "layout compact case insensitive",
+			data: map[string]interface{}{
+				"layout": "COMPACT",
+			},
+			validate: func(t *testing.T, cfg *AppConfig) {
+				assert.Equal(t, "compact", cfg.Layout)
+			},
+		},
+		{
+			name: "auto_compact defaults to true",
+			data: map[string]interface{}{},
+			validate: func(t *testing.T, cfg *AppConfig) {
+				assert.True(t, cfg.AutoCompact)
+			},
+		},
+		{
+			name: "auto_compact can be disabled",
+			data: map[string]interface{}{
+				"auto_compact": false,
+			},
+			validate: func(t *testing.T, cfg *AppConfig) {
+				assert.False(t, cfg.AutoCompact)
+			},
+		},
+		{
 			name: "agent_sessions claude_root and pi_root parsed",
 			data: map[string]interface{}{
 				"agent_sessions": map[string]any{

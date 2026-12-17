@@ -32,6 +32,10 @@ func (m *Model) renderBody(layout layoutDims) string {
 		}
 	}
 
+	if layout.layoutMode == state.LayoutCompact {
+		return m.renderCompactBody(layout)
+	}
+
 	if layout.layoutMode == state.LayoutTop {
 		return m.renderTopLayoutBody(layout)
 	}
@@ -252,6 +256,44 @@ func (m *Model) renderBottomMiddlePane(layout layoutDims) string {
 func (m *Model) renderBottomRightPane(layout layoutDims) string {
 	focused := m.state.view.FocusedPane == paneCommit
 	return m.renderPaneBlock(4, "Commit", focused, layout.bottomRightWidth, layout.bottomHeight, m.state.ui.logTable.View())
+}
+
+// renderCompactBody renders the single focused pane full-screen for compact mode.
+func (m *Model) renderCompactBody(layout layoutDims) string {
+	pane := m.state.view.FocusedPane
+	switch pane {
+	case paneGitStatus:
+		if !layout.hasGitStatus {
+			m.state.view.FocusedPane = paneWorktrees
+			pane = paneWorktrees
+		}
+	case paneNotes:
+		if !layout.hasNotes {
+			m.state.view.FocusedPane = paneWorktrees
+			pane = paneWorktrees
+		}
+	case paneAgentSessions:
+		if !layout.hasAgentSessions {
+			m.state.view.FocusedPane = paneWorktrees
+			pane = paneWorktrees
+		}
+	}
+
+	switch pane {
+	case paneInfo:
+		infoBox := m.renderInfoBox(layout.rightInnerWidth, layout.rightTopInnerHeight)
+		return m.renderPaneBlock(2, "Info", true, layout.rightWidth, layout.bodyHeight, infoBox)
+	case paneGitStatus:
+		return m.renderZoomedRightMiddlePane(layout)
+	case paneCommit:
+		return m.renderZoomedRightBottomPane(layout)
+	case paneNotes:
+		return m.renderZoomedNotesPane(layout)
+	case paneAgentSessions:
+		return m.renderZoomedAgentSessionsPane(layout)
+	default:
+		return m.renderZoomedLeftPane(layout)
+	}
 }
 
 // renderZoomedLeftPane renders the zoomed left pane.

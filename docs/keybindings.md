@@ -67,7 +67,8 @@
 | `Tab`, `]` | Cycle to next pane |
 | `[` | Cycle to previous pane |
 | `=` | Toggle zoom for focused pane |
-| `L` | Toggle layout (`default` / `top`) |
+| `L` | Toggle layout (`default` / `top` / `compact`) |
+| `Esc` | Clear active filter, or return to Worktrees in compact mode |
 
 ## Notes and Taskboard
 

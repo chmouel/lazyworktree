@@ -2,38 +2,39 @@ package app
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"github.com/chmouel/lazyworktree/internal/app/state"
 	"github.com/chmouel/lazyworktree/internal/config"
 )
+
+// selectOrToggleZoomPane focuses targetPane, or toggles zoom if already focused
+// (except in compact mode where every pane is already full-screen).
+// Returns true when focus switched to a different pane.
+func (m *Model) selectOrToggleZoomPane(targetPane int) bool {
+	if m.state.view.FocusedPane == targetPane {
+		if m.isCompactLayout(m.state.view.WindowWidth) {
+			return false
+		}
+		if m.state.view.ZoomedPane >= 0 {
+			m.state.view.ZoomedPane = -1
+		} else {
+			m.state.view.ZoomedPane = targetPane
+		}
+		return false
+	}
+	m.state.view.ZoomedPane = -1
+	m.switchPane(targetPane)
+	return true
+}
 
 func (m *Model) handlePaneKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 	switch msg.String() {
 	case "1":
-		targetPane := paneWorktrees
-		if m.state.view.FocusedPane == targetPane {
-			if m.state.view.ZoomedPane >= 0 {
-				m.state.view.ZoomedPane = -1
-			} else {
-				m.state.view.ZoomedPane = targetPane
-			}
-		} else {
-			m.state.view.ZoomedPane = -1
-			m.switchPane(targetPane)
+		if m.selectOrToggleZoomPane(paneWorktrees) {
 			return m, nil, true
 		}
 		m.restyleLogRows()
 		return m, nil, true
 	case "2":
-		targetPane := paneInfo
-		if m.state.view.FocusedPane == targetPane {
-			if m.state.view.ZoomedPane >= 0 {
-				m.state.view.ZoomedPane = -1
-			} else {
-				m.state.view.ZoomedPane = targetPane
-			}
-		} else {
-			m.state.view.ZoomedPane = -1
-			m.switchPane(targetPane)
+		if m.selectOrToggleZoomPane(paneInfo) {
 			return m, nil, true
 		}
 		m.rebuildStatusContentWithHighlight()
@@ -43,32 +44,14 @@ func (m *Model) handlePaneKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 		if !m.hasGitStatus() {
 			return m, nil, true
 		}
-		targetPane := paneGitStatus
-		if m.state.view.FocusedPane == targetPane {
-			if m.state.view.ZoomedPane >= 0 {
-				m.state.view.ZoomedPane = -1
-			} else {
-				m.state.view.ZoomedPane = targetPane
-			}
-		} else {
-			m.state.view.ZoomedPane = -1
-			m.switchPane(targetPane)
+		if m.selectOrToggleZoomPane(paneGitStatus) {
 			return m, nil, true
 		}
 		m.rebuildStatusContentWithHighlight()
 		m.restyleLogRows()
 		return m, nil, true
 	case "4":
-		targetPane := paneCommit
-		if m.state.view.FocusedPane == targetPane {
-			if m.state.view.ZoomedPane >= 0 {
-				m.state.view.ZoomedPane = -1
-			} else {
-				m.state.view.ZoomedPane = targetPane
-			}
-		} else {
-			m.state.view.ZoomedPane = -1
-			m.switchPane(targetPane)
+		if m.selectOrToggleZoomPane(paneCommit) {
 			return m, nil, true
 		}
 		m.restyleLogRows()
@@ -77,16 +60,7 @@ func (m *Model) handlePaneKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 		if !m.hasNoteForSelectedWorktree() {
 			return m, nil, true
 		}
-		targetPane := paneNotes
-		if m.state.view.FocusedPane == targetPane {
-			if m.state.view.ZoomedPane >= 0 {
-				m.state.view.ZoomedPane = -1
-			} else {
-				m.state.view.ZoomedPane = targetPane
-			}
-		} else {
-			m.state.view.ZoomedPane = -1
-			m.switchPane(targetPane)
+		if m.selectOrToggleZoomPane(paneNotes) {
 			return m, nil, true
 		}
 		m.restyleLogRows()
@@ -99,16 +73,7 @@ func (m *Model) handlePaneKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 			m.state.view.ShowAllAgentSessions = true
 			m.refreshSelectedWorktreeAgentSessionsPane()
 		}
-		targetPane := paneAgentSessions
-		if m.state.view.FocusedPane == targetPane {
-			if m.state.view.ZoomedPane >= 0 {
-				m.state.view.ZoomedPane = -1
-			} else {
-				m.state.view.ZoomedPane = targetPane
-			}
-		} else {
-			m.state.view.ZoomedPane = -1
-			m.switchPane(targetPane)
+		if m.selectOrToggleZoomPane(paneAgentSessions) {
 			return m, nil, true
 		}
 		m.restyleLogRows()
@@ -136,15 +101,12 @@ func (m *Model) handlePaneKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) {
 		m.applyLayout(m.computeLayout())
 		return m, nil, true
 	case "L":
-		if m.state.view.Layout == state.LayoutDefault {
-			m.state.view.Layout = state.LayoutTop
-		} else {
-			m.state.view.Layout = state.LayoutDefault
-		}
-		m.state.view.ZoomedPane = -1
-		m.state.view.ResizeOffset = 0
+		m.cycleLayout()
 		return m, nil, true
 	case "=":
+		if m.isCompactLayout(m.state.view.WindowWidth) {
+			return m, nil, true
+		}
 		if m.state.view.ZoomedPane >= 0 {
 			m.state.view.ZoomedPane = -1
 		} else {

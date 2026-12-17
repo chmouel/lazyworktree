@@ -740,8 +740,9 @@ Toggle zoom for focused pane (full screen, press again to unzoom).
 .
 .TP
 .B L
-Toggle layout between default (worktrees left with agent sessions and notes below when present, status/git status/commit stacked right) and
-top (worktrees full-width top, optional agent sessions and notes rows below, status/git status/commit side-by-side bottom).
+Cycle layout between default (worktrees left with agent sessions and notes below when present, status/git status/commit stacked right),
+top (worktrees full-width top, optional agent sessions and notes rows below, status/git status/commit side-by-side bottom), and
+compact (single full-screen pane starting with worktrees; use Tab, [ / ], or 1-6 to switch panes and Esc to return to worktrees).
 .
 .TP
 .B y
@@ -1200,11 +1201,17 @@ Note: The old \fBsort_by_active\fR option is still supported for backwards compa
 .B layout
 Pane arrangement.
 .br
-Options: \fBdefault\fR (worktrees left with optional agent sessions and notes below, status/log stacked right), \fBtop\fR (worktrees full-width top, optional agent sessions and notes rows below, status/log side-by-side bottom).
+Options: \fBdefault\fR (worktrees left with optional agent sessions and notes below, status/log stacked right), \fBtop\fR (worktrees full-width top, optional agent sessions and notes rows below, status/log side-by-side bottom), \fBcompact\fR (single full-screen pane starting on worktrees, suited to small screens).
 .br
 Default: default
 .br
-Can be toggled at runtime with the \fBL\fR key.
+Can be cycled at runtime with the \fBL\fR key.
+.
+.TP
+.B auto_compact
+Automatically switch to the single-pane compact layout when the terminal is narrower than 80 columns.
+.br
+Default: true
 .
 .TP
 .B layout_sizes

@@ -10,7 +10,8 @@ This page is generated from `internal/config/config.go`. Run `make docs-sync` af
 | `icon_set` | `enum(nerd-font-v3\|text)` | `nerd-font-v3` | Icon rendering mode for terminal compatibility. |
 | `avatar_badges` | `enum(auto\|never\|always)` | `auto` | Show tiny PR/MR author and reviewer avatar badges in the Info pane on terminals with a native graphics protocol. |
 | `pr_reviewers` | `enum(auto\|never)` | `auto` | Show the reviewers of the selected PR/MR, and their review state, in the Info pane. |
-| `layout` | `enum(default\|top)` | `default` | Pane layout strategy. |
+| `layout` | `enum(default\|top\|compact)` | `default` | Pane layout strategy (`default`, `top`, or `compact` single-pane mode). |
+| `auto_compact` | `bool` | `true` | Automatically switch to compact single-pane layout on narrow terminals (<80 columns). |
 | `sort_mode` | `enum(path\|active\|switched)` | `switched` | Primary sort behaviour in the worktree list. |
 | `sort_by_active` | `bool (legacy)` | `none` | Compatibility key for older sort configuration. |
 | `auto_refresh` | `bool` | `true` | Enable background refresh of repository state. |

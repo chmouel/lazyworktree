@@ -23,6 +23,10 @@ func (m *Model) handleFilterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd, bool) 
 			model, cmd := m.clearCurrentPaneFilter()
 			return model, cmd, true
 		}
+		if m.isCompactLayout(m.state.view.WindowWidth) && m.state.view.FocusedPane != paneWorktrees {
+			m.switchPane(paneWorktrees)
+			return m, nil, true
+		}
 		return m, nil, true
 	default:
 		return m, nil, false

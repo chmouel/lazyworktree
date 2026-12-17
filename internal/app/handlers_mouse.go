@@ -30,7 +30,12 @@ func (m *Model) handleMouseClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 	mouseY := msg.Mouse().Y
 	targetPane := -1
 
-	if layout.layoutMode == state.LayoutTop {
+	switch layout.layoutMode {
+	case state.LayoutCompact:
+		if mouseY >= headerOffset && mouseY < headerOffset+layout.bodyHeight {
+			targetPane = m.state.view.FocusedPane
+		}
+	case state.LayoutTop:
 		topY := headerOffset
 		topMaxY := headerOffset + layout.topHeight
 
@@ -72,7 +77,7 @@ func (m *Model) handleMouseClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		case mouseX >= bottomRightX && mouseY >= bottomY && mouseY < bottomMaxY:
 			targetPane = paneCommit
 		}
-	} else {
+	default:
 		leftMaxX := layout.leftWidth
 
 		rightX := layout.leftWidth + layout.gapX
@@ -119,7 +124,7 @@ func (m *Model) handleMouseClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	if targetPane >= 0 {
+	if targetPane >= 0 && layout.layoutMode != state.LayoutCompact {
 		now := time.Now()
 		if targetPane == m.details.lastClickPane && now.Sub(m.details.lastClickTime) < 400*time.Millisecond {
 			if m.state.view.ZoomedPane >= 0 {
@@ -149,7 +154,10 @@ func (m *Model) handleMouseClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 		}
 	} else if targetPane == paneCommit && len(m.state.data.logEntries) > 0 {
 		var logPaneTopY int
-		if layout.layoutMode == state.LayoutTop {
+		switch layout.layoutMode {
+		case state.LayoutCompact:
+			logPaneTopY = headerOffset
+		case state.LayoutTop:
 			logPaneTopY = headerOffset + layout.topHeight + layout.gapY
 			if layout.hasAgentSessions {
 				logPaneTopY += layout.agentRowHeight + layout.gapY
@@ -157,7 +165,7 @@ func (m *Model) handleMouseClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
 			if layout.hasNotes {
 				logPaneTopY += layout.notesRowHeight + layout.gapY
 			}
-		} else {
+		default:
 			logPaneTopY = headerOffset + layout.rightTopHeight + layout.gapY + layout.rightMiddleHeight + layout.gapY
 		}
 		relativeY := mouseY - logPaneTopY - 4
@@ -201,7 +209,12 @@ func (m *Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 	mouseY := msg.Mouse().Y
 	targetPane := -1
 
-	if layout.layoutMode == state.LayoutTop {
+	switch layout.layoutMode {
+	case state.LayoutCompact:
+		if mouseY >= headerOffset && mouseY < headerOffset+layout.bodyHeight {
+			targetPane = m.state.view.FocusedPane
+		}
+	case state.LayoutTop:
 		topY := headerOffset
 		topMaxY := headerOffset + layout.topHeight
 
@@ -242,7 +255,7 @@ func (m *Model) handleMouseWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
 		case mouseX >= bottomRightX && mouseY >= bottomY && mouseY < bottomMaxY:
 			targetPane = paneCommit
 		}
-	} else {
+	default:
 		leftMaxX := layout.leftWidth
 		rightX := layout.leftWidth + layout.gapX
 		rightTopY := headerOffset

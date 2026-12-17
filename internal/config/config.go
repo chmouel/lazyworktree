@@ -67,7 +67,8 @@ type AppConfig struct {
 	IssueBranchNameTemplate    string // Template for issue branch names with placeholders: {number}, {title} (default: "issue-{number}-{title}")
 	PRBranchNameTemplate       string // Template for PR branch names with placeholders: {number}, {title}, {generated}, {pr_author} (default: "pr-{number}-{title}")
 	SessionPrefix              string // Palette prefix for untagged tmux/zellij/herdr sessions (default: "wt-")
-	Layout                     string // Pane arrangement: "default" or "top" (default: "default")
+	Layout                     string // Pane arrangement: "default", "top", or "compact" (default: "default")
+	AutoCompact                bool   // Automatically switch to compact single-pane layout on narrow terminals (<80 cols) (default: true)
 	PruneStaleBranches         bool   // Include merged branches without worktrees in prune (default: false)
 	UseHerdrForWorkspaceCreate bool   // Let Herdr create new worktrees as grouped workspaces (default: false)
 	HerdrWorkspaceCreateLayout string // Custom command key whose herdr block lays out those workspaces (default: "")
@@ -115,6 +116,7 @@ func DefaultConfig() *AppConfig {
 		PRBranchNameTemplate:    "pr-{number}-{title}",
 		SessionPrefix:           "wt-",
 		Layout:                  "default",
+		AutoCompact:             true,
 		PaletteMRU:              true,
 		PaletteMRULimit:         5,
 		IconSet:                 "nerd-font-v3",
@@ -422,10 +424,11 @@ func parseConfig(data map[string]any) (*AppConfig, error) {
 
 	if layout, ok := data["layout"].(string); ok {
 		layout = strings.ToLower(strings.TrimSpace(layout))
-		if layout == "default" || layout == "top" {
+		if layout == "default" || layout == "top" || layout == "compact" {
 			cfg.Layout = layout
 		}
 	}
+	cfg.AutoCompact = coerceBool(data["auto_compact"], cfg.AutoCompact)
 
 	if cfg.MaxUntrackedDiffs < 0 {
 		cfg.MaxUntrackedDiffs = 0
@@ -748,6 +751,9 @@ func (cfg *AppConfig) ApplyCLIOverrides(overrides []string) error {
 
 	if _, ok := overrideData["layout"]; ok {
 		cfg.Layout = overrideCfg.Layout
+	}
+	if _, ok := overrideData["auto_compact"]; ok {
+		cfg.AutoCompact = overrideCfg.AutoCompact
 	}
 
 	if _, ok := overrideData["layout_sizes"]; ok {

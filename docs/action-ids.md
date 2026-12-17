@@ -57,7 +57,7 @@ Keys defined in `keybindings:` take priority over `custom_commands` and built-in
 | ID | Label | Default Key | Description |
 |----|-------|-------------|-------------|
 | `nav-zoom-toggle` | Toggle zoom | `=` | Toggle zoom on focused pane |
-| `nav-toggle-layout` | Toggle layout | `L` | Switch between default and top layout |
+| `nav-toggle-layout` | Toggle layout | `L` | Switch between default, top, and compact layout |
 | `nav-filter` | Filter | `f` | Filter items in focused pane |
 | `nav-search` | Search | `/` | Search items in focused pane |
 | `nav-focus-worktrees` | Focus worktrees | `1` | Focus worktree pane |

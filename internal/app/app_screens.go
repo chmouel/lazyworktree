@@ -13,7 +13,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/chmouel/lazyworktree/internal/app/commands"
 	appscreen "github.com/chmouel/lazyworktree/internal/app/screen"
-	"github.com/chmouel/lazyworktree/internal/app/state"
 	"github.com/chmouel/lazyworktree/internal/config"
 	"github.com/chmouel/lazyworktree/internal/models"
 	"github.com/chmouel/lazyworktree/internal/multiplexer"
@@ -237,6 +236,9 @@ func (m *Model) registerPaletteActions(registry *commands.Registry) {
 
 	commands.RegisterNavigationActions(registry, commands.NavigationHandlers{
 		ToggleZoom: func() tea.Cmd {
+			if m.isCompactLayout(m.state.view.WindowWidth) {
+				return nil
+			}
 			if m.state.view.ZoomedPane >= 0 {
 				m.state.view.ZoomedPane = -1
 			} else {
@@ -245,12 +247,7 @@ func (m *Model) registerPaletteActions(registry *commands.Registry) {
 			return nil
 		},
 		ToggleLayout: func() tea.Cmd {
-			if m.state.view.Layout == state.LayoutDefault {
-				m.state.view.Layout = state.LayoutTop
-			} else {
-				m.state.view.Layout = state.LayoutDefault
-			}
-			m.state.view.ZoomedPane = -1
+			m.cycleLayout()
 			return nil
 		},
 		Filter: func() tea.Cmd {

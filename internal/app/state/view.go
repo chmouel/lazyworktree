@@ -29,6 +29,7 @@ type LayoutMode int
 const (
 	LayoutDefault LayoutMode = iota
 	LayoutTop
+	LayoutCompact
 )
 
 // ViewState holds UI-related state for the model.

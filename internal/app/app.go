@@ -281,10 +281,11 @@ type commitMeta struct {
 }
 
 const (
-	minLeftPaneWidth  = 32
-	minRightPaneWidth = 32
-	resizeStep        = 4
-	mainWorktreeName  = "main"
+	minLeftPaneWidth      = 32
+	minRightPaneWidth     = 32
+	compactWidthThreshold = 80
+	resizeStep            = 4
+	mainWorktreeName      = "main"
 
 	paneWorktrees     = 0
 	paneInfo          = 1
@@ -554,8 +555,11 @@ func NewModel(cfg *config.AppConfig, initialFilter string) *Model {
 	}
 
 	layoutMode := state.LayoutDefault
-	if cfg.Layout == "top" {
+	switch cfg.Layout {
+	case "top":
 		layoutMode = state.LayoutTop
+	case "compact":
+		layoutMode = state.LayoutCompact
 	}
 
 	m := &Model{

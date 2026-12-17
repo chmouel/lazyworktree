@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+	appstate "github.com/chmouel/lazyworktree/internal/app/state"
 	"github.com/chmouel/lazyworktree/internal/models"
 )
 
@@ -19,10 +21,57 @@ func (m *Model) renderHeader(layout layoutDims) string {
 		appText = " " + appText // Tree icon
 	}
 	appStyle := m.renderStyles.headerAppStyle
+	headerStyle := m.renderStyles.headerContainerStyle.Width(layout.width)
 
 	repoKey := strings.TrimSpace(m.repoKey)
+	hasRepo := repoKey != "" && repoKey != "unknown" && !strings.HasPrefix(repoKey, "local-")
+
+	if layout.layoutMode == appstate.LayoutCompact {
+		innerWidth := max(1, layout.width-headerStyle.GetHorizontalFrameSize())
+		appFrame := appStyle.GetHorizontalFrameSize()
+		repoStyle := m.renderStyles.headerRepoStyle
+		repoFrame := repoStyle.GetHorizontalFrameSize()
+		repoText := ""
+		if hasRepo {
+			repoText = repoKey
+			if showIcons {
+				repoText = " " + repoText // Repo icon
+			}
+		}
+
+		gap := "   "
+		if hasRepo && lipgloss.Width(appText)+appFrame+len(gap)+lipgloss.Width(repoText)+repoFrame > innerWidth {
+			appText = "LW"
+			if showIcons {
+				appText = " LW"
+			}
+			gap = "  "
+		}
+
+		repoStr := ""
+		if hasRepo {
+			maxRepoWidth := innerWidth - (lipgloss.Width(appText) + appFrame) - len(gap) - repoFrame
+			if maxRepoWidth > 3 {
+				if lipgloss.Width(repoText) > maxRepoWidth {
+					repoText = ansi.Truncate(repoText, maxRepoWidth, "…")
+				}
+				rendered := repoStyle.Render(repoText)
+				if repoURL := m.getRepoWebURL(); repoURL != "" {
+					rendered = osc8Hyperlink(rendered, repoURL)
+				}
+				repoStr = gap + rendered
+			}
+		}
+
+		maxAppWidth := max(1, innerWidth-appFrame)
+		if lipgloss.Width(appText) > maxAppWidth {
+			appText = ansi.Truncate(appText, maxAppWidth, "…")
+		}
+		return headerStyle.Render(appStyle.Render(appText) + repoStr)
+	}
+
 	repoStr := ""
-	if repoKey != "" && repoKey != "unknown" && !strings.HasPrefix(repoKey, "local-") {
+	if hasRepo {
 		repoText := repoKey
 		if showIcons {
 			repoText = " " + repoText // Repo icon
@@ -34,8 +83,6 @@ func (m *Model) renderHeader(layout layoutDims) string {
 		}
 		repoStr = "   " + rendered
 	}
-
-	headerStyle := m.renderStyles.headerContainerStyle.Width(layout.width)
 
 	content := appStyle.Render(appText) + repoStr
 	return headerStyle.Render(content)
@@ -53,6 +100,10 @@ func (m *Model) renderFilter(layout layoutDims) string {
 func (m *Model) renderFooter(layout layoutDims) string {
 	footerStyle := m.renderStyles.footerStyle
 	sep := " " + m.renderStyles.footerSepStyle.Render("·") + " "
+
+	if layout.layoutMode == appstate.LayoutCompact {
+		return m.renderCompactFooter(layout, footerStyle, sep)
+	}
 
 	// Context-aware hints based on focused pane
 	var groups [][]string
@@ -172,6 +223,50 @@ func (m *Model) renderFooter(layout layoutDims) string {
 	gap := "  "
 	available := max(layout.width-lipgloss.Width(spinnerView)-lipgloss.Width(gap), 0)
 	footer := footerStyle.Width(available).Render(footerContent)
+	return lipgloss.JoinHorizontal(lipgloss.Left, footer, gap, spinnerView)
+}
+
+// renderCompactFooter renders a shortened single-line footer tailored for small screens.
+func (m *Model) renderCompactFooter(layout layoutDims, footerStyle lipgloss.Style, sep string) string {
+	spinnerView := ""
+	gap := ""
+	available := layout.width
+	if m.loading.active {
+		spinnerView = m.state.ui.spinner.View()
+		gap = " "
+		available = max(layout.width-lipgloss.Width(spinnerView)-lipgloss.Width(gap), 0)
+	}
+	contentBudget := max(0, available-footerStyle.GetHorizontalFrameSize())
+
+	baseHints := []string{
+		m.renderKeyHint("?", "help"),
+		m.renderKeyHint("q", "quit"),
+	}
+	candidates := baseHints
+	var withTab []string
+	if m.state.view.FocusedPane != paneWorktrees {
+		escHint := m.renderKeyHint("Esc", "back")
+		candidates = append([]string{escHint}, baseHints...)
+		withTab = append([]string{escHint, m.renderKeyHint("Tab", "panes")}, baseHints...)
+	} else {
+		withTab = append([]string{m.renderKeyHint("Tab", "panes")}, baseHints...)
+	}
+
+	footerContent := strings.Join(withTab, sep)
+	if lipgloss.Width(footerContent) > contentBudget {
+		footerContent = strings.Join(candidates, sep)
+	}
+	if lipgloss.Width(footerContent) > contentBudget {
+		footerContent = strings.Join(baseHints, sep)
+	}
+	if lipgloss.Width(footerContent) > contentBudget {
+		footerContent = ansi.Truncate(footerContent, contentBudget, "")
+	}
+
+	footer := footerStyle.Width(available).Render(footerContent)
+	if !m.loading.active {
+		return footer
+	}
 	return lipgloss.JoinHorizontal(lipgloss.Left, footer, gap, spinnerView)
 }
 

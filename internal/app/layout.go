@@ -115,6 +115,29 @@ func (m *Model) setWindowSize(width, height int) {
 	m.applyLayout(m.computeLayout())
 }
 
+// isCompactLayout reports whether the single-pane compact layout should be
+// active for the given terminal width.
+func (m *Model) isCompactLayout(width int) bool {
+	if m.state.view.Layout == state.LayoutCompact {
+		return true
+	}
+	return m.config.AutoCompact && width > 0 && width < compactWidthThreshold
+}
+
+// cycleLayout advances the configured layout mode: default -> top -> compact -> default.
+func (m *Model) cycleLayout() {
+	switch m.state.view.Layout {
+	case state.LayoutDefault:
+		m.state.view.Layout = state.LayoutTop
+	case state.LayoutTop:
+		m.state.view.Layout = state.LayoutCompact
+	default:
+		m.state.view.Layout = state.LayoutDefault
+	}
+	m.state.view.ZoomedPane = -1
+	m.state.view.ResizeOffset = 0
+}
+
 // computeLayout calculates the layout dimensions based on window size and UI state.
 func (m *Model) computeLayout() layoutDims {
 	width := m.state.view.WindowWidth
@@ -141,13 +164,18 @@ func (m *Model) computeLayout() layoutDims {
 	hasAgentSessions := m.hasAgentSessionsForSelectedWorktree()
 	hasGitStatus := m.hasGitStatus()
 
-	// Handle zoom mode: zoomed pane gets full body area
-	if m.state.view.ZoomedPane >= 0 {
+	// Handle compact mode and zoom mode: single pane gets full body area
+	isCompact := m.isCompactLayout(width)
+	if isCompact || m.state.view.ZoomedPane >= 0 {
 		paneFrameX := m.basePaneStyle().GetHorizontalFrameSize()
 		paneFrameY := m.basePaneStyle().GetVerticalFrameSize()
 		fullWidth := width
 		fullInnerWidth := max(1, fullWidth-paneFrameX)
 		fullInnerHeight := max(1, bodyHeight-paneFrameY)
+		mode := state.LayoutDefault
+		if isCompact {
+			mode = state.LayoutCompact
+		}
 
 		return layoutDims{
 			width:                  width,
@@ -158,6 +186,7 @@ func (m *Model) computeLayout() layoutDims {
 			bodyHeight:             bodyHeight,
 			gapX:                   0,
 			gapY:                   0,
+			layoutMode:             mode,
 			hasGitStatus:           hasGitStatus,
 			hasNotes:               hasNotes,
 			hasAgentSessions:       hasAgentSessions,
@@ -685,6 +714,19 @@ func (m *Model) infoContentWidthFor(boxWidth int) int {
 
 // updateTableColumns updates the worktree table column widths based on available space.
 func (m *Model) updateTableColumns(totalWidth int) {
+	// On narrow screens (e.g. phone terminals), show only Name and Status so
+	// worktree names remain readable without crowding out other columns.
+	if totalWidth < 50 {
+		status := 6
+		separatorSpace := 3
+		worktree := max(6, totalWidth-status-separatorSpace)
+		m.state.ui.worktreeTable.SetColumns([]table.Column{
+			{Title: "Name", Width: worktree},
+			{Title: "Status", Width: status},
+		})
+		return
+	}
+
 	status := 10
 	last := 15
 

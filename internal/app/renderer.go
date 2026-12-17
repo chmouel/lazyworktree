@@ -72,7 +72,12 @@ func (m *Model) View() tea.View {
 		case screen.TypeCommit:
 			// Resize viewport to fit window
 			if cs, ok := scr.(*screen.CommitScreen); ok {
-				vpWidth := max(80, int(float64(m.state.view.WindowWidth)*0.95))
+				vpWidth := int(float64(m.state.view.WindowWidth) * 0.95)
+				if m.state.view.WindowWidth >= 80 {
+					vpWidth = max(80, vpWidth)
+				} else {
+					vpWidth = max(20, vpWidth)
+				}
 				vpHeight := max(20, int(float64(m.state.view.WindowHeight)*0.85))
 				cs.Viewport.SetWidth(vpWidth)
 				cs.Viewport.SetHeight(vpHeight)
@@ -223,6 +228,14 @@ func (m *Model) infoViewportScreenRect(layout layoutDims, headerHeight, filterHe
 	switch {
 	case zoomed >= 0:
 		if zoomed != paneInfo {
+			return 0, 0, 0, 0, false
+		}
+		paneX = 0
+		paneY = bodyTop
+		boxWidth = layout.rightInnerWidth
+		boxHeight = layout.rightTopInnerHeight
+	case layout.layoutMode == state.LayoutCompact:
+		if m.state.view.FocusedPane != paneInfo {
 			return 0, 0, 0, 0, false
 		}
 		paneX = 0

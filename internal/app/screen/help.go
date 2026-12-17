@@ -60,7 +60,8 @@ func NewHelpScreen(maxWidth, maxHeight int, customCommands config.CustomCommands
 - h / l: Shrink / Grow worktree pane
 - [ / ]: Previous / Next pane
 - Tab: Cycle to next pane
-- L: Toggle layout (default / top)
+- L: Toggle layout (default / top / compact)
+- Esc: Clear active filter, or return to the worktrees pane in compact mode
 - Enter: Jump to selected worktree (exit and cd)
 - q: Quit application
 

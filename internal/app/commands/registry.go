@@ -278,7 +278,7 @@ type NavigationHandlers struct {
 func RegisterNavigationActions(r *Registry, h NavigationHandlers) {
 	r.Register(
 		CommandAction{ID: "nav-zoom-toggle", Label: "Toggle zoom", Description: "Toggle zoom on focused pane", Section: sectionNavigation, Shortcut: "=", Icon: IconNavigation, Handler: h.ToggleZoom},
-		CommandAction{ID: "nav-toggle-layout", Label: "Toggle layout", Description: "Switch between default and top layout", Section: sectionNavigation, Shortcut: "L", Icon: IconNavigation, Handler: h.ToggleLayout},
+		CommandAction{ID: "nav-toggle-layout", Label: "Toggle layout", Description: "Switch between default, top, and compact layout", Section: sectionNavigation, Shortcut: "L", Icon: IconNavigation, Handler: h.ToggleLayout},
 		CommandAction{ID: "nav-filter", Label: "Filter", Description: "Filter items in focused pane", Section: sectionNavigation, Shortcut: "f", Icon: IconNavigation, Handler: h.Filter},
 		CommandAction{ID: "nav-search", Label: "Search", Description: "Search items in focused pane", Section: sectionNavigation, Shortcut: "/", Icon: IconNavigation, Handler: h.Search},
 		CommandAction{ID: "nav-focus-worktrees", Label: "Focus worktrees", Description: "Focus worktree pane", Section: sectionNavigation, Shortcut: "1", Icon: IconNavigation, Handler: h.FocusWorktree},

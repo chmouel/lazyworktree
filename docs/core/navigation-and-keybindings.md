@@ -19,10 +19,11 @@ The TUI is organised into six panes:
 
 ### Layout Modes
 
-Press `L` to toggle between two layout arrangements:
+Press `L` to cycle between three layout arrangements:
 
 - Default layout: worktree list on the left, agent sessions and notes beneath it when present, and detail panes on the right.
 - Top layout: worktrees at the top, optional agent sessions and notes beneath, and detail panes along the bottom.
+- Compact layout: a single full-screen pane starting on the worktree list, with trimmed header and footer hints. Activates automatically on terminals narrower than 80 columns (unless `auto_compact: false` is configured). Press `Tab`, `[` / `]`, or `1`–`6` to switch panes and `Esc` to return to the worktrees list.
 
 ![Light theme layout](../assets/screenshot-light.png)
 
@@ -48,7 +49,8 @@ Press `=` to toggle zoom for the focused pane, expanding it to fill the entire s
 | --- | --- |
 | `1`..`6` | Focus specific panes |
 | `=` | Toggle zoom for focused pane |
-| `L` | Toggle layout (`default` / `top`) |
+| `L` | Toggle layout (`default` / `top` / `compact`) |
+| `Esc` | Clear active filter, or return to Worktrees in compact mode |
 
 Agent Sessions is the final pane in the Tab cycle when visible, even though it is rendered above Notes.
 By default the pane shows only sessions with confirmed live agent processes; press `A` in the pane to include offline history, and press `6` to reveal historical matches when nothing is currently open.
