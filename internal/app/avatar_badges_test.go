@@ -112,6 +112,8 @@ func TestImageSupportMsgReservesAndClearsAvatarGaps(t *testing.T) {
 	wt := reviewerWorktree(t, "feature", 1)
 	m := newAvatarModel(t, "auto", wt)
 	loadAuthorAvatar(t, m, wt)
+	m.imageSupportKnown = true
+	m.imageSupport = tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty}
 	m.infoContentWidth = 80
 	m.setInfoContent(wt, 80)
 	require.Len(t, m.infoAvatarPlacements, 1)

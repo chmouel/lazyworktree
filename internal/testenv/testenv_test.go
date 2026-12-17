@@ -19,11 +19,37 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	full := append([]string{
 		"-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
 	}, args...)
-	cmd := exec.Command("git", full...) //nolint:gosec // fixed git binary with test-controlled arguments
+	return runGitRaw(t, dir, full...)
+}
+
+func runGitRaw(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", args...) //nolint:gosec // fixed git binary with test-controlled arguments
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "git %v: %s", args, out)
 	return string(out)
+}
+
+// A developer's global configuration must not reach scratch repositories: a
+// commit.gpgsign=true setting would make every test commit fail on a machine
+// without the matching secret key.
+func TestClearGitRepoEnvIgnoresAmbientGitConfig(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+
+	home := t.TempDir()
+	globalConfig := "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /bin/false\n"
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".gitconfig"), []byte(globalConfig), 0o600))
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+
+	ClearGitRepoEnv()
+
+	dir := t.TempDir()
+	runGitRaw(t, dir, "init", "-q")
+	runGitRaw(t, dir, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "base")
 }
 
 // Git hooks in a linked worktree export an absolute GIT_DIR. Scratch

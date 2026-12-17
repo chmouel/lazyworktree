@@ -25,9 +25,21 @@ var gitRepoEnvVars = []string{
 	"GIT_WORK_TREE",
 }
 
-// ClearGitRepoEnv unsets the variables that tie git to a specific repository.
+// gitConfigEnvVars detaches git from the machine's own configuration, so a
+// developer's commit.gpgsign, core.hooksPath or init.defaultBranch cannot
+// decide whether a scratch repository in a test can commit.
+var gitConfigEnvVars = map[string]string{
+	"GIT_CONFIG_GLOBAL": os.DevNull,
+	"GIT_CONFIG_SYSTEM": os.DevNull,
+}
+
+// ClearGitRepoEnv unsets the variables that tie git to a specific repository
+// and detaches the process from the ambient git configuration.
 func ClearGitRepoEnv() {
 	for _, name := range gitRepoEnvVars {
 		_ = os.Unsetenv(name)
+	}
+	for name, value := range gitConfigEnvVars {
+		_ = os.Setenv(name, value)
 	}
 }
