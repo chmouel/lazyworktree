@@ -12,7 +12,7 @@ Create and manage multiple active branches in parallel without branch checkout c
 | Create | Start isolated work from branch/PR/issue | `c` in TUI, `lazyworktree create` |
 | Rename | Keep workspace names meaningful | `m` in TUI, `lazyworktree rename` |
 | Delete | Remove workspace and optionally branch | `D` in TUI, `lazyworktree delete` |
-| Absorb | Integrate selected worktree into main | `A` in TUI |
+| Absorb | Integrate selected worktree into main | `A` in TUI, [`lazyworktree absorb`](../cli/absorb.md) |
 | Prune | Remove merged worktrees in bulk | `X` in TUI |
 | Sync | Pull and push clean worktrees | `S` in TUI |
 
@@ -131,7 +131,7 @@ For hook setup and trust behaviour, see [Lifecycle Hooks](../configuration/lifec
 
 ## Herdr Workspaces
 
-Deleting a worktree, whether from the TUI, with `lazyworktree delete`, or through `lazyworktree cleanup`, closes its Herdr workspaces in every running Herdr session. With `use_herdr_for_workspace_create` enabled, Herdr creates each new worktree as a workspace grouped under its repository. See [Worktree Grouping](../guides/multiplexer-integration.md#worktree-grouping) and [Creating Worktrees with Herdr](../guides/multiplexer-integration.md#creating-worktrees-with-herdr).
+Removing a worktree through the TUI, `lazyworktree delete`, `lazyworktree absorb` or `lazyworktree cleanup` closes its Herdr workspaces in every running Herdr session. With `use_herdr_for_workspace_create` enabled, Herdr creates each new worktree as a workspace grouped under its repository. See [Worktree Grouping](../guides/multiplexer-integration.md#worktree-grouping) and [Creating Worktrees with Herdr](../guides/multiplexer-integration.md#creating-worktrees-with-herdr).
 
 ## Environment-Aware Commands
 

@@ -12,46 +12,43 @@ import (
 	"github.com/chmouel/lazyworktree/internal/models"
 )
 
-// GetWorktrees parses git worktree metadata and returns the list of worktrees.
-// This method concurrently fetches status information for each worktree to improve performance.
-// The first worktree in the list is marked as the main worktree.
-func (s *Service) GetWorktrees(ctx context.Context) ([]*models.WorktreeInfo, error) {
-	rawWts := s.RunGit(ctx, []string{"git", "worktree", "list", "--porcelain"}, "", []int{0}, true, false)
-	if rawWts == "" {
-		return []*models.WorktreeInfo{}, nil
-	}
+// GetWorktreeRefs lists registered worktrees in Git order without running
+// status or walking history in each one. The main worktree comes first.
+func (s *Service) GetWorktreeRefs(ctx context.Context) []*models.WorktreeInfo {
+	raw := s.RunGit(ctx, []string{"git", "worktree", "list", "--porcelain", "-z"}, "", []int{0}, false, true)
+	return parseWorktreeRefs(raw, "\x00")
+}
 
-	type wtData struct {
-		path   string
-		branch string
-		isMain bool
-	}
-
-	var wts []wtData
-	var currentWt *wtData
-
-	lines := strings.SplitSeq(rawWts, "\n")
-	for line := range lines {
-		if strings.HasPrefix(line, "worktree ") {
-			if currentWt != nil {
-				wts = append(wts, *currentWt)
-			}
-			path := strings.TrimPrefix(line, "worktree ")
-			currentWt = &wtData{path: path}
-		} else if strings.HasPrefix(line, "branch ") {
-			if currentWt != nil {
-				branch := strings.TrimPrefix(line, "branch ")
-				branch = strings.TrimPrefix(branch, "refs/heads/")
-				currentWt.branch = branch
-			}
+func parseWorktreeRefs(raw, separator string) []*models.WorktreeInfo {
+	var worktrees []*models.WorktreeInfo
+	var wt *models.WorktreeInfo
+	for line := range strings.SplitSeq(raw, separator) {
+		key, value, _ := strings.Cut(line, " ")
+		if key == "worktree" {
+			wt = &models.WorktreeInfo{Path: value, IsMain: len(worktrees) == 0}
+			worktrees = append(worktrees, wt)
+		}
+		if wt == nil {
+			continue
+		}
+		switch key {
+		case "branch":
+			wt.Branch = strings.TrimPrefix(value, "refs/heads/")
+		case "locked":
+			wt.Locked = true
+		case "prunable":
+			wt.Prunable = true
 		}
 	}
-	if currentWt != nil {
-		wts = append(wts, *currentWt)
-	}
+	return worktrees
+}
 
-	for i := range wts {
-		wts[i].isMain = i == 0
+// GetWorktrees concurrently fetches status information for each worktree.
+func (s *Service) GetWorktrees(ctx context.Context) ([]*models.WorktreeInfo, error) {
+	raw := s.RunGit(ctx, []string{"git", "worktree", "list", "--porcelain"}, "", []int{0}, true, false)
+	wts := parseWorktreeRefs(raw, "\n")
+	if len(wts) == 0 {
+		return []*models.WorktreeInfo{}, nil
 	}
 
 	branchRaw := s.RunGit(ctx, []string{
@@ -90,13 +87,13 @@ func (s *Service) GetWorktrees(ctx context.Context) ([]*models.WorktreeInfo, err
 
 	for _, wt := range wts {
 		wg.Add(1)
-		go func(wtData wtData) {
+		go func(ref *models.WorktreeInfo) {
 			defer wg.Done()
 			s.acquireSemaphore()
 			defer s.releaseSemaphore()
 
-			path := wtData.path
-			branch := wtData.branch
+			path := ref.Path
+			branch := ref.Branch
 			if branch == "" {
 				branch = "(detached)"
 			}
@@ -164,7 +161,9 @@ func (s *Service) GetWorktrees(ctx context.Context) ([]*models.WorktreeInfo, err
 			wt := &models.WorktreeInfo{
 				Path:           path,
 				Branch:         branch,
-				IsMain:         wtData.isMain,
+				IsMain:         ref.IsMain,
+				Locked:         ref.Locked,
+				Prunable:       ref.Prunable,
 				Dirty:          (untracked + modified + staged) > 0,
 				Ahead:          ahead,
 				Behind:         behind,

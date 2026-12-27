@@ -19,6 +19,9 @@ lazyworktree \- A TUI tool to manage git worktrees
 .B lazyworktree wt\-delete
 [\-\-no\-branch] [\-\-silent]
 .br
+.B lazyworktree absorb
+[\-\-no\-branch] [\-\-silent] [\-\-json] \fIWORKTREE\fR
+.br
 .B lazyworktree cleanup
 [\-\-all]
 .
@@ -105,10 +108,6 @@ Path to debug log file for troubleshooting.
 .TP
 .B \-\-version
 Print version information and exit.
-.
-.TP
-.B \-\-completion \fISHELL\fR
-Generate shell completion script (bash, zsh, fish).
 .
 .TP
 .B \-\-config\-file \fIFILE\fR
@@ -275,6 +274,29 @@ Suppress all progress messages to stderr. Useful for scripting and automation.
 .TP
 .B \-\-json
 Output the delete result as JSON to stdout. The JSON object contains name, path, and branch_deleted fields. Progress messages are written to stderr.
+.
+.SS absorb
+Integrate a linked worktree into the main branch, then remove the worktree and its local branch.
+Specify the worktree by directory name, branch or path. Use the full path if the name is ambiguous.
+Shell completion suggests both names when they differ.
+.
+.PP
+Both worktrees must be clean and the main worktree must have the main branch checked out.
+By default, lazyworktree rebases the selected branch onto main and fast-forwards main.
+Set \fBmerge_method\fR to \fBmerge\fR to merge directly instead.
+If integration fails, the worktree and branch remain available for resolving conflicts.
+.
+.TP
+.B \-\-no\-branch
+Keep the local branch after removing the worktree.
+.
+.TP
+.B \-\-silent
+Suppress progress messages.
+.
+.TP
+.B \-\-json
+Write the result to standard output as JSON with name, path, branch, main_branch, merge_method and branch_deleted fields.
 .
 .SS cleanup
 Remove merged worktrees, stale branches, and orphaned worktree directories without launching the TUI.
@@ -576,6 +598,11 @@ Delete worktree without deleting branch:
 .B lazyworktree delete \-\-no\-branch
 .
 .PP
+Integrate a worktree and keep its local branch.
+.br
+.B lazyworktree absorb \-\-no\-branch my\-feature
+.
+.PP
 Choose merged worktrees and other stale entries from a numbered menu:
 .br
 .B lazyworktree cleanup
@@ -668,17 +695,17 @@ Override theme via CLI:
 .SS Shell Completion
 Generate zsh completion:
 .br
-.B lazyworktree \-\-completion zsh > ~/.zsh/completions/_lazyworktree
+.B lazyworktree completion zsh > ~/.zsh/completions/_lazyworktree
 .
 .PP
 Generate bash completion:
 .br
-.B lazyworktree \-\-completion bash > /etc/bash_completion.d/lazyworktree
+.B lazyworktree completion bash > /etc/bash_completion.d/lazyworktree
 .
 .PP
 Generate fish completion:
 .br
-.B lazyworktree \-\-completion fish > ~/.config/fish/completions/lazyworktree.fish
+.B lazyworktree completion fish > ~/.config/fish/completions/lazyworktree.fish
 .
 .SH KEY BINDINGS
 .SS General Navigation
@@ -1589,7 +1616,7 @@ For Herdr workspaces or sessions, the following fields are available:
 .IP \(bu 2
 \fBworktree_group\fR: If true, open workspaces with herdr worktree open so they nest under their repository in the Herdr sidebar (default: true). Herdr opens the repository's main workspace when needed, and the repository is trusted. Bare repositories, or a refusal from Herdr, fall back to a plain workspace. Grouped workspaces are also matched by checkout path, so workspaces opened from Herdr's own picker are reused, listed and killed like tagged ones. Set to false for plain workspaces.
 .IP \(bu 2
-\fBDeleting worktrees\fR: deleting a worktree from the TUI, delete or cleanup closes its Herdr workspaces in every running Herdr session, stopping their programmes. The workspace hosting lazyworktree is left open.
+\fBDeleting worktrees\fR: deleting a worktree from the TUI, delete, absorb or cleanup closes its Herdr workspaces in every running Herdr session, stopping their programmes. The workspace hosting lazyworktree is left open.
 .PP
 \fBCreating worktrees with Herdr\fR: set \fBuse_herdr_for_workspace_create\fR to let herdr worktree create make every new worktree (CLI, TUI and shell helpers), grouped under its repository. Off by default. \fBherdr_workspace_create_layout\fR names a custom command key whose herdr block lays out the workspace, resolved as in the worktrees pane; its worktree_group is ignored. Without it, Herdr's plain workspace is used. herdr_session sees only worktree, branch and repository variables at that point. lazyworktree still prepares branches; a Herdr failure falls back to Git. The layout is applied after the init commands; a rolled-back worktree closes its workspace, and a workspace that was already open is never laid out or closed. On the trust prompt, Block skips the commands but applies the layout, whilst Cancel Setup keeps the worktree without commands or layout. A TUI started with \-\-output\-selection never focuses new workspaces. TUI warnings go to the debug log.
 .IP \(bu 2

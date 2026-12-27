@@ -74,28 +74,7 @@ func handleSubcommandCompletion(ctx context.Context, cmd *appiCli.Command) bool 
 
 // outputSubcommandFlags prints all visible flags for a subcommand in completion format.
 func outputSubcommandFlags(cmd *appiCli.Command) {
-	for _, flag := range cmd.Flags {
-		if bf, ok := flag.(*appiCli.BoolFlag); ok && bf.Hidden {
-			continue
-		}
-		if sf, ok := flag.(*appiCli.StringFlag); ok && sf.Hidden {
-			continue
-		}
-		name := flag.Names()[0]
-		usage := ""
-		if df, ok := flag.(appiCli.DocGenerationFlag); ok {
-			usage = df.GetUsage()
-		}
-		prefix := "--"
-		if len(name) == 1 {
-			prefix = "-"
-		}
-		if usage != "" {
-			fmt.Printf("%s%s:%s\n", prefix, name, usage)
-		} else {
-			fmt.Printf("%s%s\n", prefix, name)
-		}
-	}
+	outputSubcommandFlagsFiltered(cmd, "")
 }
 
 var listSubcommandWorktreeNamesFunc = listSubcommandWorktreeNames
@@ -151,6 +130,10 @@ func completionWorktreeBasenames(ctx context.Context, cmd *appiCli.Command) []st
 	// For exec command, complete anytime (handled by custom ShellComplete)
 	if cmd.Name == "exec" {
 		return listSubcommandWorktreeNamesFunc(ctx, cmd)
+	}
+
+	if cmd.Name == "absorb" && cmd.NArg() == 0 {
+		return absorbCompletions(ctx)
 	}
 
 	if (cmd.Name != "delete" && cmd.Name != "rename" && cmd.Name != "show" && cmd.Name != "edit") || cmd.NArg() != 0 {
@@ -240,6 +223,9 @@ func outputSubcommandFlagsFiltered(cmd *appiCli.Command, prefix string) {
 			continue
 		}
 		name := flag.Names()[0]
+		if cmd.Name == "absorb" && cmd.IsSet(name) {
+			continue
+		}
 		usage := ""
 		if df, ok := flag.(appiCli.DocGenerationFlag); ok {
 			usage = df.GetUsage()

@@ -99,6 +99,8 @@ type WorktreeInfo struct {
 	Path           string
 	Branch         string
 	IsMain         bool
+	Locked         bool
+	Prunable       bool
 	Dirty          bool
 	Ahead          int
 	Behind         int

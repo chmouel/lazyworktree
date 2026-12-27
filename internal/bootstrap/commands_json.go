@@ -40,6 +40,15 @@ type deleteJSON struct {
 	BranchDeleted bool   `json:"branch_deleted"`
 }
 
+type absorbJSON struct {
+	Name          string `json:"name"`
+	Path          string `json:"path"`
+	Branch        string `json:"branch"`
+	MainBranch    string `json:"main_branch"`
+	MergeMethod   string `json:"merge_method"`
+	BranchDeleted bool   `json:"branch_deleted"`
+}
+
 // renameJSON is the JSON output for the rename subcommand.
 type renameJSON struct {
 	OldName string `json:"old_name"`

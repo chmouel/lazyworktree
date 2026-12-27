@@ -10,13 +10,8 @@ import (
 // GetMainBranch returns the main branch name for the current repository.
 func (s *Service) GetMainBranch(ctx context.Context) string {
 	s.mainBranchOnce.Do(func() {
-		out := s.RunGit(ctx, []string{"git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"}, "", []int{0}, true, false)
-		if out != "" {
-			parts := strings.Split(out, "/")
-			if len(parts) > 0 {
-				s.mainBranch = parts[len(parts)-1]
-			}
-		}
+		out := s.RunGit(ctx, []string{"git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"}, "", []int{0}, true, true)
+		s.mainBranch = strings.TrimPrefix(out, "origin/")
 		if s.mainBranch == "" {
 			s.mainBranch = "main"
 		}

@@ -68,6 +68,14 @@ Run `make docs-sync` after changing flag definitions.
 | `--no-branch` | `bool` | Skip branch deletion |
 | `--silent` | `bool` | Suppress progress messages |
 
+### `absorb`
+
+| Flag | Type | Usage |
+| --- | --- | --- |
+| `--json` | `bool` | Output result as JSON |
+| `--no-branch` | `bool` | Keep the local branch after removing the worktree |
+| `--silent` | `bool` | Suppress progress messages |
+
 ### `cleanup`
 
 | Flag | Type | Usage |

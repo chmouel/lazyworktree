@@ -49,7 +49,7 @@ These commands keep discovery, resolution, and exact reads separate so follow-up
 
 ### 4. Use `--json` for existing lifecycle commands
 
-Every mutating command (`create`, `delete`, `rename`) and `note show` accept `--json`. In this mode:
+`create`, `delete`, `absorb`, `rename` and `note show` accept `--json`.
 
 - Structured JSON is written to **stdout**
 - Human-readable progress messages go to **stderr**

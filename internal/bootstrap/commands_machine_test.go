@@ -246,6 +246,7 @@ func runMachineCommand(t *testing.T, cwd string, args []string) ([]byte, string,
 		Usage: "A TUI tool to manage git worktrees",
 		Flags: globalFlags(),
 		Commands: []*appiCli.Command{
+			absorbCommand(),
 			doctorCommand(),
 			worktreesCommand(),
 			notesCommand(),

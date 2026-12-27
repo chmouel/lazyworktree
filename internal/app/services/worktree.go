@@ -219,14 +219,14 @@ func (s *worktreeService) Absorb(ctx context.Context, wt, mainWorktree *models.W
 
 	if mergeMethod == "rebase" {
 		// Rebase: first rebase the feature branch onto main, then fast-forward main
-		if !s.git.RunCommandChecked(ctx, []string{"git", "-C", wt.Path, "rebase", mainBranch}, "", fmt.Sprintf("Failed to rebase %s onto %s", wt.Branch, mainBranch)) {
+		if !s.git.RunCommandChecked(ctx, []string{"git", "-C", wt.Path, "rebase", "refs/heads/" + mainBranch}, "", fmt.Sprintf("Failed to rebase %s onto %s", wt.Branch, mainBranch)) {
 			return fmt.Errorf("rebase failed; resolve conflicts in %s and retry", wt.Path)
 		}
 		// Fast-forward main to the rebased branch
-		if !s.git.RunCommandChecked(ctx, []string{"git", "-C", mainPath, "merge", "--ff-only", wt.Branch}, "", fmt.Sprintf("Failed to fast-forward %s to %s", mainBranch, wt.Branch)) {
+		if !s.git.RunCommandChecked(ctx, []string{"git", "-C", mainPath, "merge", "--ff-only", "refs/heads/" + wt.Branch}, "", fmt.Sprintf("Failed to fast-forward %s to %s", mainBranch, wt.Branch)) {
 			return fmt.Errorf("fast-forward failed; the branch may have diverged")
 		}
-	} else if !s.git.RunCommandChecked(ctx, []string{"git", "-C", mainPath, "merge", "--no-edit", wt.Branch}, "", fmt.Sprintf("Failed to merge %s into %s", wt.Branch, mainBranch)) {
+	} else if !s.git.RunCommandChecked(ctx, []string{"git", "-C", mainPath, "merge", "--no-edit", "refs/heads/" + wt.Branch}, "", fmt.Sprintf("Failed to merge %s into %s", wt.Branch, mainBranch)) {
 		return fmt.Errorf("merge failed; resolve conflicts in %s and retry", mainPath)
 	}
 

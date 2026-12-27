@@ -129,17 +129,17 @@ end
 
 ## Shell Completion
 
-Generate completion scripts for bash, zsh, or fish:
+With completion enabled, `lazyworktree absorb` suggests worktree names and branches. Once you select a worktree, Tab shows the remaining options.
 
 ```bash
 # Bash
-eval "$(lazyworktree completion bash --code)"
+eval "$(lazyworktree completion bash)"
 
 # Zsh
-eval "$(lazyworktree completion zsh --code)"
+eval "$(lazyworktree completion zsh)"
 
 # Fish
-lazyworktree completion fish --code > ~/.config/fish/completions/lazyworktree.fish
+lazyworktree completion fish > ~/.config/fish/completions/lazyworktree.fish
 ```
 
 Run `lazyworktree completion` to print instructions for your shell.

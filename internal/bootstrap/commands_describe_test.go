@@ -23,6 +23,7 @@ func buildTestApp() *appiCli.Command {
 			createCommand(),
 			renameCommand(),
 			deleteCommand(),
+			absorbCommand(),
 			cleanupCommand(),
 			listCommand(),
 			doctorCommand(),
@@ -76,6 +77,7 @@ func TestDescribeRootEmitsAllCommands(t *testing.T) {
 	}
 	assert.Contains(t, names, "create")
 	assert.Contains(t, names, "delete")
+	assert.Contains(t, names, "absorb")
 	assert.Contains(t, names, "cleanup")
 	assert.Contains(t, names, "rename")
 	assert.Contains(t, names, "list")

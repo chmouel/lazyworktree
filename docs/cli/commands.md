@@ -9,6 +9,7 @@ This page is generated from `internal/bootstrap/*.go`. Run `make docs-sync` afte
 | `setup-hooks` | Install agent session hooks for Claude Code, Codex CLI, and Copilot CLI | `-` | - | [`setup-hooks`](setup-hooks.md) |
 | `create` | Create a new worktree | `[worktree-name]` | - | [`create`](create.md) |
 | `delete` | Delete a worktree | `[worktree-path]` | - | [`delete`](delete.md) |
+| `absorb` | Integrate a branch into main and remove its worktree and local branch | `<worktree>` | - | [`absorb`](absorb.md) |
 | `cleanup` | Remove merged worktrees, stale branches, and orphaned directories | `-` | - | [`cleanup`](cleanup.md) |
 | `rename` | Rename a worktree | `<new-name> \| <worktree> <new-name>` | - | [`rename`](rename.md) |
 | `doctor` | Report CLI, repository, and tooling health for automation | `-` | - | [`doctor`](doctor.md) |
@@ -71,6 +72,16 @@ Delete a worktree
 | --- | --- | --- |
 | `--json` | `bool` | Output result as JSON |
 | `--no-branch` | `bool` | Skip branch deletion |
+| `--silent` | `bool` | Suppress progress messages |
+
+## `absorb`
+
+Integrate a branch into main and remove its worktree and local branch
+
+| Flag | Type | Usage |
+| --- | --- | --- |
+| `--json` | `bool` | Output result as JSON |
+| `--no-branch` | `bool` | Keep the local branch after removing the worktree |
 | `--silent` | `bool` | Suppress progress messages |
 
 ## `cleanup`

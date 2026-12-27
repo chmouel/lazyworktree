@@ -7,6 +7,7 @@ Use the CLI to manage worktrees non-interactively, in scripts, and from coding a
 - `lazyworktree list`
 - `lazyworktree create`
 - `lazyworktree delete`
+- `lazyworktree absorb`
 - `lazyworktree cleanup`
 - `lazyworktree rename`
 - `lazyworktree doctor`
@@ -30,6 +31,7 @@ lazyworktree --config lw.theme=nord --config lw.sort_mode=active
 - [`list`](list.md)
 - [`create`](create.md)
 - [`delete`](delete.md)
+- [`absorb`](absorb.md)
 - [`cleanup`](cleanup.md)
 - [`rename`](rename.md)
 - [`exec`](exec.md)
