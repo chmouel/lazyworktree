@@ -18,6 +18,7 @@ This page is generated from `internal/bootstrap/*.go`. Run `make docs-sync` afte
 | `exec` | Run a command or trigger a key action in a worktree | `[command]` | - | [`exec`](exec.md) |
 | `note` | Show or edit worktree notes | `-` | - | [`note`](note.md) |
 | `describe` | Describe the CLI structure as JSON for machine-readable introspection | `[command] [subcommand]` | - | [`describe`](describe.md) |
+| `adopt` | Move linked worktrees into the configured worktree directory | `-` | - | [`adopt`](adopt.md) |
 
 ## `list`
 
@@ -151,5 +152,14 @@ Describe the CLI structure as JSON for machine-readable introspection
 | Flag | Type | Usage |
 | --- | --- | --- |
 | `--all` | `bool` | Describe all commands and their flags |
+
+## `adopt`
+
+Move linked worktrees into the configured worktree directory
+
+| Flag | Type | Usage |
+| --- | --- | --- |
+| `--dry-run` | `bool` | Preview moves without changing any files |
+| `--yes` | `bool` | Apply the proposed moves without prompting |
 
 <!-- END GENERATED:cli-commands -->

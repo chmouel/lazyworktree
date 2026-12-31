@@ -29,7 +29,7 @@ func TestParseCommands(t *testing.T) {
 		t.Fatalf("parseCommands returned error: %v", err)
 	}
 
-	required := []string{"list", "create", "delete", "absorb", "rename", "doctor", "worktrees", "notes", "exec", "describe"}
+	required := []string{"list", "create", "delete", "absorb", "adopt", "rename", "doctor", "worktrees", "notes", "exec", "describe"}
 	for _, name := range required {
 		if !containsCommand(commands, name) {
 			t.Fatalf("expected command %q", name)

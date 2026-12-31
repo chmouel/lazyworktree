@@ -81,7 +81,9 @@ Worktrees are created under:
 ~/.local/share/worktrees/<organization>-<repo_name>
 ```
 
-Customise this with the `worktree_dir` configuration option. For large repositories you can enable
+Customise this with the `worktree_dir` configuration option. Use
+[`adopt --dry-run`](../cli/adopt.md) to see where existing checkouts would
+move. For large repositories you can enable
 [copy-on-write checkouts](../configuration.md#copy-on-write-checkouts).
 
 ## Pruning worktrees

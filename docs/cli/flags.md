@@ -124,6 +124,13 @@ Run `make docs-sync` after changing flag definitions.
 | --- | --- | --- |
 | `--all` | `bool` | Describe all commands and their flags |
 
+### `adopt`
+
+| Flag | Type | Usage |
+| --- | --- | --- |
+| `--dry-run` | `bool` | Preview moves without changing any files |
+| `--yes` | `bool` | Apply the proposed moves without prompting |
+
 <!-- END GENERATED:command-flags -->
 
 ## Validation Rules

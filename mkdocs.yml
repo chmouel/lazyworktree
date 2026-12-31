@@ -119,6 +119,7 @@ nav:
       - create: cli/create.md
       - delete: cli/delete.md
       - absorb: cli/absorb.md
+      - adopt: cli/adopt.md
       - cleanup: cli/cleanup.md
       - rename: cli/rename.md
       - exec: cli/exec.md

@@ -232,7 +232,7 @@ func parseCommands(dir string) ([]commandSpec, error) {
 
 	var commands []commandSpec
 	allowedFuncs := map[string]struct{}{
-		"createCommand": {}, "deleteCommand": {}, "absorbCommand": {}, "cleanupCommand": {}, "renameCommand": {}, "listCommand": {},
+		"adoptCommand": {}, "createCommand": {}, "deleteCommand": {}, "absorbCommand": {}, "cleanupCommand": {}, "renameCommand": {}, "listCommand": {},
 		"execCommand": {}, "noteCommand": {}, "describeCommand": {}, "doctorCommand": {},
 		"worktreesCommand": {}, "notesCommand": {}, "setupHooksCommand": {},
 	}
@@ -292,7 +292,7 @@ func parseCommands(dir string) ([]commandSpec, error) {
 
 	order := map[string]int{
 		"list": 0, "create": 1, "delete": 2, "absorb": 3, "cleanup": 4, "rename": 5, "doctor": 6,
-		"worktrees": 7, "notes": 8, "exec": 9, "note": 10, "describe": 11,
+		"worktrees": 7, "notes": 8, "exec": 9, "note": 10, "describe": 11, "adopt": 12,
 	}
 	sort.Slice(commands, func(i, j int) bool {
 		return order[commands[i].Name] < order[commands[j].Name]

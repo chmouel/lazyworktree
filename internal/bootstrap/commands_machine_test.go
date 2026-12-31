@@ -247,6 +247,7 @@ func runMachineCommand(t *testing.T, cwd string, args []string) ([]byte, string,
 		Flags: globalFlags(),
 		Commands: []*appiCli.Command{
 			absorbCommand(),
+			adoptCommand(),
 			doctorCommand(),
 			worktreesCommand(),
 			notesCommand(),

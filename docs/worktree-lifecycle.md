@@ -6,6 +6,8 @@ Create a `.wt` file in your repository to run commands when creating or removing
   <p><strong>Refer to this page when:</strong> you want to automate setup or cleanup tasks when worktrees are created or deleted.</p>
 </div>
 
+[Moving existing worktrees](cli/adopt.md) and [previewing cleanup](cli/cleanup.md) do not run lifecycle commands.
+
 ## `.wt` File Format
 
 Place a `.wt` file in your repository root. It uses YAML with two keys: `init_commands` (run after worktree creation) and `terminate_commands` (run before worktree removal).

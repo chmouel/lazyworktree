@@ -24,6 +24,7 @@ func buildTestApp() *appiCli.Command {
 			renameCommand(),
 			deleteCommand(),
 			absorbCommand(),
+			adoptCommand(),
 			cleanupCommand(),
 			listCommand(),
 			doctorCommand(),
