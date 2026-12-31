@@ -28,7 +28,7 @@ _[More screenshots](https://chmouel.github.io/lazyworktree/#screenshots)_
 - Hooks: Automate worktree setup and cleanup with `.wt` files.
 - Customise worktree metadata: Press `e` in the worktree pane to edit the selected worktree's description, colour, notes, icon, and tags.
 - Shell helpers: Jump to a worktree with `cd "$(lazyworktree)"`. Completions are available for Bash, Zsh, and Fish.
-- LLM-friendly CLI: Use `doctor`, `describe`, `worktrees ...`, and `notes get` to help LLM agents inspect and manage worktrees.
+- Coding agents can use the built-in `worktree-manager` skill and JSON output to find and manage worktrees.
 
 ## Documentation
 

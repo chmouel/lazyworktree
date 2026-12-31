@@ -62,6 +62,7 @@ func Run(args []string) int {
 			deleteCommand(),
 			absorbCommand(),
 			adoptCommand(),
+			skillCommand(),
 			cleanupCommand(),
 			listCommand(),
 			doctorCommand(),

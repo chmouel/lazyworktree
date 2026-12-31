@@ -129,7 +129,7 @@ end
 
 ## Shell Completion
 
-With completion enabled, `lazyworktree absorb` suggests worktree names and branches. Once you select a worktree, Tab shows the remaining options. Completion also lists `--dry-run` for `cleanup` and `adopt`.
+With completion enabled, `lazyworktree absorb` suggests worktree names and branches. Once you select a worktree, Tab shows the remaining options. Completion also lists `--dry-run` for `cleanup` and `adopt`, and `--agent` for `skill install`.
 
 ```bash
 # Bash

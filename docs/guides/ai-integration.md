@@ -4,6 +4,8 @@ LazyWorktree can integrate with AI tools to automatically generate branch names 
 
 ## For Coding Agents
 
+Run [`lazyworktree skill`](../cli/skill.md) to read the bundled worktree instructions or install them for Codex or Claude Code.
+
 If you are a coding agent (Claude Code, Copilot, etc.) or writing automation that shells out to `lazyworktree`, follow this hierarchy:
 
 ### 1. Introspect with `describe`

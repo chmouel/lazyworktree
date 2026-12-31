@@ -7,17 +7,11 @@ description: Create, list, switch to, rename, delete, and manage notes for git w
 
 Manage git worktrees for the current repository using the `lazyworktree` CLI.
 
-## Current Worktrees
+## Before making changes
 
-!`lazyworktree list --json`
+Follow the repository's local conventions. Check the working directory, branch and uncommitted changes. Use `lazyworktree worktrees list --json` to identify existing checkouts and `lazyworktree worktrees context <path> --json` to inspect notes and agent sessions. Reuse a checkout only when it belongs to the task.
 
-## Current Working Directory
-
-!`pwd`
-
-## Current Branch
-
-!`git branch --show-current`
+Confirm the base branch before creating a worktree. Keep local edits in place unless explicitly asked to move them. Check available options with `lazyworktree describe create`.
 
 ---
 
@@ -145,6 +139,10 @@ lazyworktree note edit my-feature-name
 lazyworktree note edit my-feature-name --input notes.md
 echo "my note" | lazyworktree note edit my-feature-name --input -
 ```
+
+### Preview cleanup and moves
+
+Preview cleanup with `lazyworktree cleanup --dry-run --json` and directory changes with `lazyworktree adopt --dry-run`. Ask for approval before moving or removing worktrees, deleting branches or integrating changes into main. Check the paths and ownership again before acting.
 
 ### Delete a Worktree
 

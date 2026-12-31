@@ -232,7 +232,7 @@ func parseCommands(dir string) ([]commandSpec, error) {
 
 	var commands []commandSpec
 	allowedFuncs := map[string]struct{}{
-		"adoptCommand": {}, "createCommand": {}, "deleteCommand": {}, "absorbCommand": {}, "cleanupCommand": {}, "renameCommand": {}, "listCommand": {},
+		"adoptCommand": {}, "skillCommand": {}, "createCommand": {}, "deleteCommand": {}, "absorbCommand": {}, "cleanupCommand": {}, "renameCommand": {}, "listCommand": {},
 		"execCommand": {}, "noteCommand": {}, "describeCommand": {}, "doctorCommand": {},
 		"worktreesCommand": {}, "notesCommand": {}, "setupHooksCommand": {},
 	}
@@ -274,6 +274,15 @@ func parseCommands(dir string) ([]commandSpec, error) {
 		}
 	}
 
+	if skill := parseMergedParentCommand(files, "skill", map[string]string{"skillInstallCommand": "install"}, "Print or install the bundled worktree-manager skill"); skill != nil {
+		for i, cmd := range commands {
+			if cmd.Name == "skill" {
+				commands[i] = *skill
+				break
+			}
+		}
+	}
+
 	notesCmd := parseMergedParentCommand(files, "notes", map[string]string{
 		"notesGetCommand": "get",
 	}, "Read worktree notes with machine-readable output")
@@ -292,7 +301,7 @@ func parseCommands(dir string) ([]commandSpec, error) {
 
 	order := map[string]int{
 		"list": 0, "create": 1, "delete": 2, "absorb": 3, "cleanup": 4, "rename": 5, "doctor": 6,
-		"worktrees": 7, "notes": 8, "exec": 9, "note": 10, "describe": 11, "adopt": 12,
+		"worktrees": 7, "notes": 8, "exec": 9, "note": 10, "describe": 11, "adopt": 12, "skill": 13,
 	}
 	sort.Slice(commands, func(i, j int) bool {
 		return order[commands[i].Name] < order[commands[j].Name]

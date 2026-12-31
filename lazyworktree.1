@@ -27,6 +27,9 @@ lazyworktree \- A TUI tool to manage git worktrees
 .br
 .B lazyworktree adopt
 [\-\-dry\-run] [\-\-yes]
+.br
+.B lazyworktree skill
+[install \-\-agent codex|claude]
 .
 .SH DESCRIPTION
 lazyworktree is a BubbleTea-based Terminal User Interface (TUI) designed for efficient Git worktree management. It enables you to visualise the repository's status, oversee branches, and navigate between worktrees with ease.
@@ -306,6 +309,11 @@ Preview and confirm moves of linked worktrees into the configured worktree direc
 The main checkout stays in place. Close editors and multiplexer sessions using the old paths first.
 Directory and branch names are preserved. Existing destinations, locked checkouts and detected live agents block a move.
 Use \fB\-\-dry\-run\fR to preview only or \fB\-\-yes\fR to proceed without prompting.
+.
+.SS skill
+Print the bundled worktree-manager skill. Use \fBskill install \-\-agent codex\fR or
+\fBskill install \-\-agent claude\fR to install it in the agent's skills directory.
+Existing files are preserved.
 .
 .SS cleanup
 Remove merged worktrees, stale branches, and orphaned worktree directories without launching the TUI.

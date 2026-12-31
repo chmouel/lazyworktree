@@ -163,6 +163,7 @@ Commit Status Indicators:
 - A: Absorb worktree into main (merge or rebase based on configuration, then delete)
 - Preview removals with lazyworktree cleanup --dry-run. Cleanup protects active agents and asks before deleting non-empty unregistered directories.
 - Preview moves into worktree_dir with lazyworktree adopt --dry-run
+- Print agent instructions with lazyworktree skill or install with lazyworktree skill install --agent codex (or claude)
 - CLI: lazyworktree absorb <worktree> integrates a clean worktree into main. Use --no-branch to keep its branch.
 - X: Prune merged worktrees and stale branches (auto-refreshes PR data; enable prune_stale_branches to include merged branches without worktrees)
 - !: Run arbitrary shell command in selected worktree

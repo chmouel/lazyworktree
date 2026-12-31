@@ -131,6 +131,12 @@ Run `make docs-sync` after changing flag definitions.
 | `--dry-run` | `bool` | Preview moves without changing any files |
 | `--yes` | `bool` | Apply the proposed moves without prompting |
 
+### `skill`
+
+| Flag | Type | Usage |
+| --- | --- | --- |
+| `--agent` | `string` | (install) Choose codex or claude |
+
 <!-- END GENERATED:command-flags -->
 
 ## Validation Rules

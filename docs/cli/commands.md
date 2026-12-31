@@ -19,6 +19,7 @@ This page is generated from `internal/bootstrap/*.go`. Run `make docs-sync` afte
 | `note` | Show or edit worktree notes | `-` | - | [`note`](note.md) |
 | `describe` | Describe the CLI structure as JSON for machine-readable introspection | `[command] [subcommand]` | - | [`describe`](describe.md) |
 | `adopt` | Move linked worktrees into the configured worktree directory | `-` | - | [`adopt`](adopt.md) |
+| `skill` | Print or install the bundled worktree-manager skill | `-` | - | [`skill`](skill.md) |
 
 ## `list`
 
@@ -161,5 +162,13 @@ Move linked worktrees into the configured worktree directory
 | --- | --- | --- |
 | `--dry-run` | `bool` | Preview moves without changing any files |
 | `--yes` | `bool` | Apply the proposed moves without prompting |
+
+## `skill`
+
+Print or install the bundled worktree-manager skill
+
+| Flag | Type | Usage |
+| --- | --- | --- |
+| `--agent` | `string` | (install) Choose codex or claude |
 
 <!-- END GENERATED:cli-commands -->
