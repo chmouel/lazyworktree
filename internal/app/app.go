@@ -487,6 +487,7 @@ func NewModel(cfg *config.AppConfig, initialFilter string) *Model {
 	gitService.SetGitPager(cfg.GitPager)
 	gitService.SetGitPagerArgs(cfg.GitPagerArgs)
 	gitService.SetCIRemote(cfg.CIRemote)
+	gitService.SetWorktreeCopyOnWrite(cfg.WorktreeCopyOnWrite)
 	// Herdr warnings land in the debug log, like the git service's notices.
 	if creator := multiplexer.NewHerdrWorktreeCreator(cfg, gitService.ResolveRepoName, nil); creator != nil {
 		gitService.SetWorktreeHook(creator)

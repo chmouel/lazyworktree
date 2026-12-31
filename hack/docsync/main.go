@@ -371,6 +371,7 @@ func parseConfigKeys(path string) ([]configKeySpec, error) {
 		"auto_fetch_prs":                 "bool",
 		"disable_pr":                     "bool",
 		"prune_stale_branches":           "bool",
+		"worktree_copy_on_write":         "bool",
 		"use_herdr_for_workspace_create": "bool",
 		"herdr_workspace_create_layout":  "string",
 		"auto_refresh":                   "bool",
@@ -427,6 +428,7 @@ func parseConfigKeys(path string) ([]configKeySpec, error) {
 		"auto_fetch_prs":                 "Automatically fetch PR/MR data.",
 		"disable_pr":                     "Disable PR/MR integration.",
 		"prune_stale_branches":           "Include merged branches without worktrees in prune.",
+		"worktree_copy_on_write":         "Share matching tracked files in new worktrees using native copy-on-write on supported macOS and Linux filesystems. Git writes other files. Herdr creation takes precedence.",
 		"use_herdr_for_workspace_create": "Let Herdr create new worktrees as workspaces grouped under the repository. Off unless enabled.",
 		"herdr_workspace_create_layout":  "Custom command key whose `herdr` block lays out workspaces created with `use_herdr_for_workspace_create`, resolved as in the worktrees pane. Empty uses Herdr's plain worktree workspace.",
 		"auto_refresh":                   "Enable background refresh of repository state.",
@@ -474,6 +476,7 @@ func parseConfigKeys(path string) ([]configKeySpec, error) {
 		"auto_fetch_prs":                 defaults["AutoFetchPRs"],
 		"disable_pr":                     "false",
 		"prune_stale_branches":           "false",
+		"worktree_copy_on_write":         "false",
 		"use_herdr_for_workspace_create": "false",
 		"herdr_workspace_create_layout":  "none",
 		"auto_refresh":                   defaults["AutoRefresh"],
@@ -841,6 +844,7 @@ func exprString(expr ast.Expr) string {
 func orderedConfigKeys(keys []string) []string {
 	preferred := []string{
 		"worktree_dir",
+		"worktree_copy_on_write",
 		"theme",
 		"icon_set",
 		"avatar_badges",

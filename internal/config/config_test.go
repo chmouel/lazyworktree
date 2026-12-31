@@ -2167,3 +2167,13 @@ func TestApplyCLIOverridesRejectsInvalidPRReviewers(t *testing.T) {
 	assert.Contains(t, err.Error(), "pr_reviewers")
 	assert.Equal(t, "auto", cfg.PRReviewers, "the default survives a rejected override")
 }
+
+func TestWorktreeCopyOnWriteOverride(t *testing.T) {
+	cfg := DefaultConfig()
+	if cfg.WorktreeCopyOnWrite {
+		t.Fatal("sharing should require opt-in")
+	}
+	if err := cfg.ApplyCLIOverrides([]string{"lw.worktree_copy_on_write=true"}); err != nil || !cfg.WorktreeCopyOnWrite {
+		t.Fatalf("override failed: %v", err)
+	}
+}

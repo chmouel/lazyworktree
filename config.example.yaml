@@ -11,6 +11,9 @@
 # Remember to add the directory to .gitignore (e.g. echo '.worktrees' >> .gitignore).
 worktree_dir: ~/.local/share/worktrees
 
+# Share unchanged files in new worktrees on APFS and Linux filesystems with reflinks.
+worktree_copy_on_write: false
+
 # How worktrees are sorted in the list
 # Options: "path" (alphabetical), "active" (last commit date), "switched" (last accessed by you)
 sort_mode: switched

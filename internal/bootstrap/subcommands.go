@@ -66,6 +66,7 @@ func newCLIGitService(cfg *config.AppConfig) *git.Service {
 	gitSvc.SetGitPager(cfg.GitPager)
 	gitSvc.SetGitPagerArgs(cfg.GitPagerArgs)
 	gitSvc.SetCIRemote(cfg.CIRemote)
+	gitSvc.SetWorktreeCopyOnWrite(cfg.WorktreeCopyOnWrite)
 	return gitSvc
 }
 

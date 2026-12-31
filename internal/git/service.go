@@ -70,6 +70,7 @@ type Service struct {
 	gitPager             string
 	commandRunner        func(ctx context.Context, name string, args ...string) *exec.Cmd
 	worktreeHook         WorktreeHook
+	copyOnWrite          bool
 }
 
 // NewService constructs a Service and sets up concurrency limits.
@@ -344,11 +345,21 @@ func (s *Service) RunCommandChecked(ctx context.Context, args []string, cwd, err
 	}
 	s.debugf("run: %s (cwd=%s)", command, cwd)
 
-	if hook := s.worktreeHook; hook != nil {
+	if s.copyOnWrite || s.worktreeHook != nil {
 		if add, ok := parseWorktreeAdd(args, cwd); ok {
-			err := hook.AddWorktree(ctx, add, func() error { return s.runChecked(ctx, args, cwd) })
-			return s.reportChecked(command, errorPrefix, err)
+			run := func() error {
+				if s.copyOnWrite {
+					return s.addWithClones(ctx, add, args)
+				}
+				return s.runChecked(ctx, args, cwd)
+			}
+			if s.worktreeHook != nil {
+				return s.reportChecked(command, errorPrefix, s.worktreeHook.AddWorktree(ctx, add, run))
+			}
+			return s.reportChecked(command, errorPrefix, run())
 		}
+	}
+	if hook := s.worktreeHook; hook != nil {
 		if path, ok := parseWorktreeRemove(args, cwd); ok {
 			removed := s.reportChecked(command, errorPrefix, s.runChecked(ctx, args, cwd))
 			hook.WorktreeRemoved(ctx, path, removed)

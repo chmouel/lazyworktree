@@ -57,7 +57,7 @@ func TestParseConfigKeys(t *testing.T) {
 		t.Fatalf("parseConfigKeys returned error: %v", err)
 	}
 
-	required := []string{"worktree_dir", "theme", "custom_commands", "custom_create_menus", "custom_themes", "git_pager", "icon_set", "sort_mode", "sort_by_active", "trust_mode"}
+	required := []string{"worktree_dir", "worktree_copy_on_write", "theme", "custom_commands", "custom_create_menus", "custom_themes", "git_pager", "icon_set", "sort_mode", "sort_by_active", "trust_mode"}
 	for _, key := range required {
 		if !containsConfigKey(keys, key) {
 			t.Fatalf("expected config key %q", key)

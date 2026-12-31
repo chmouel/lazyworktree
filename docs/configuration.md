@@ -20,6 +20,20 @@ echo '.worktrees' >> .gitignore
   <p><strong>Find settings quickly:</strong> use the map below, then jump to the relevant settings group.</p>
 </div>
 
+## Copy-on-write checkouts
+
+Set `worktree_copy_on_write: true` to share unchanged files between new
+worktrees on APFS or Linux filesystems with reflinks, such as Btrfs and
+reflink-enabled XFS. The default is `false`. Edits remain private to each
+checkout. Verification can make creation slower.
+
+LazyWorktree checks each cloned file against the requested commit. Git writes
+other files, including executables and files with checkout attributes.
+Unsupported filesystems, older Git versions without `check-attr --source`,
+sparse checkouts, submodules and post-checkout hooks use ordinary Git.
+Herdr takes precedence when it creates a workspace. The debug log records
+the number of files shared or the reason for using Git.
+
 ## Configuration Map
 
 | If you need to... | Go to |

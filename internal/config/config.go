@@ -70,6 +70,7 @@ type AppConfig struct {
 	Layout                     string // Pane arrangement: "default", "top", or "compact" (default: "default")
 	AutoCompact                bool   // Automatically switch to compact single-pane layout on narrow terminals (<80 cols) (default: true)
 	PruneStaleBranches         bool   // Include merged branches without worktrees in prune (default: false)
+	WorktreeCopyOnWrite        bool
 	UseHerdrForWorkspaceCreate bool   // Let Herdr create new worktrees as grouped workspaces (default: false)
 	HerdrWorkspaceCreateLayout string // Custom command key whose herdr block lays out those workspaces (default: "")
 	PaletteMRU                 bool   // Enable MRU sorting for command palette (default: false)
@@ -274,6 +275,7 @@ func parseConfig(data map[string]any) (*AppConfig, error) {
 	cfg.SearchAutoSelect = coerceBool(data["search_auto_select"], false)
 	cfg.FuzzyFinderInput = coerceBool(data["fuzzy_finder_input"], false)
 	cfg.PruneStaleBranches = coerceBool(data["prune_stale_branches"], false)
+	cfg.WorktreeCopyOnWrite = coerceBool(data["worktree_copy_on_write"], false)
 	cfg.UseHerdrForWorkspaceCreate = coerceBool(data["use_herdr_for_workspace_create"], false)
 	if layout, ok := data["herdr_workspace_create_layout"].(string); ok {
 		cfg.HerdrWorkspaceCreateLayout = strings.TrimSpace(layout)
@@ -716,6 +718,9 @@ func (cfg *AppConfig) ApplyCLIOverrides(overrides []string) error {
 	}
 	if _, ok := overrideData["prune_stale_branches"]; ok {
 		cfg.PruneStaleBranches = overrideCfg.PruneStaleBranches
+	}
+	if _, ok := overrideData["worktree_copy_on_write"]; ok {
+		cfg.WorktreeCopyOnWrite = overrideCfg.WorktreeCopyOnWrite
 	}
 	if _, ok := overrideData["use_herdr_for_workspace_create"]; ok {
 		cfg.UseHerdrForWorkspaceCreate = overrideCfg.UseHerdrForWorkspaceCreate

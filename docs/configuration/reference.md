@@ -6,6 +6,7 @@ This page is generated from `internal/config/config.go`. Run `make docs-sync` af
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `worktree_dir` | `string` | `none` | Root directory for managed worktrees. Supports `$LWT_REPO_PATH` (auto-set to the git repository root) for repo-local placement, e.g. `$LWT_REPO_PATH/.worktrees`. When the directory is inside the repository, the `<repoName>` path segment is omitted automatically. |
+| `worktree_copy_on_write` | `bool` | `false` | Share matching tracked files in new worktrees using native copy-on-write on supported macOS and Linux filesystems. Git writes other files. Herdr creation takes precedence. |
 | `theme` | `string` | `auto-detect` | UI theme selection. |
 | `icon_set` | `enum(nerd-font-v3\|text)` | `nerd-font-v3` | Icon rendering mode for terminal compatibility. |
 | `avatar_badges` | `enum(auto\|never\|always)` | `auto` | Show tiny PR/MR author and reviewer avatar badges in the Info pane on terminals with a native graphics protocol. |

@@ -28,6 +28,9 @@ lazyworktree create my-feature --note "See RFC-42 for context"
 lazyworktree create my-feature --note-file ./notes.md
 ```
 
+To try [copy-on-write checkouts](../configuration.md#copy-on-write-checkouts) for one worktree, run
+`lazyworktree --config lw.worktree_copy_on_write=true create my-feature`.
+
 ## Behaviour Notes
 
 - `--exec` runs after successful creation.
