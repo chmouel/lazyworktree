@@ -7,7 +7,7 @@ import (
 )
 
 func cloneFile(source *os.File, dest string) error {
-	f, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(dest, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint: gosec
 	if err != nil {
 		return err
 	}
