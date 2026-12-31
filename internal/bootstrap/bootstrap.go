@@ -32,13 +32,32 @@ func gitToplevel() string {
 	return strings.TrimSpace(string(out))
 }
 
+// configRepoPath resolves $LWT_REPO_PATH before expanding worktree_dir.
+func configRepoPath() string {
+	if root := gitToplevel(); root != "" {
+		return root
+	}
+
+	// Bare repositories have no worktree top level. Only use the Git
+	// directory when it is itself the repository, not a checkout's .git.
+	out, err := exec.Command("git", "rev-parse", "--is-bare-repository", "--absolute-git-dir").Output()
+	if err != nil {
+		return ""
+	}
+	dir, bare := strings.CutPrefix(string(out), "true\n")
+	if !bare {
+		return ""
+	}
+	return strings.TrimSuffix(dir, "\n")
+}
+
 var initRepoPathOnce sync.Once
 
 // ensureRepoPath sets $LWT_REPO_PATH lazily so the git probe only runs when
 // config is actually loaded (skipped for --version, shell completion, etc.).
 func ensureRepoPath() {
 	initRepoPathOnce.Do(func() {
-		if root := gitToplevel(); root != "" {
+		if root := configRepoPath(); root != "" {
 			_ = os.Setenv("LWT_REPO_PATH", root)
 		} else {
 			_ = os.Unsetenv("LWT_REPO_PATH")

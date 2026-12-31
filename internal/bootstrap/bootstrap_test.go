@@ -425,3 +425,28 @@ func TestNewCLIGitService(t *testing.T) {
 		t.Error("expected git pager to be enabled")
 	}
 }
+
+func TestConfigRepoPath(t *testing.T) {
+	base := normalizePathForTest(t, t.TempDir())
+	runGit(t, base, "init", "--bare", "bare repo")
+	runGit(t, base, "init", "checkout")
+
+	for _, tt := range []struct{ dir, want string }{
+		{"bare repo", "bare repo"},
+		{"bare repo/objects", "bare repo"},
+		{"checkout", "checkout"},
+		{"checkout/.git", ""},
+		{".", ""},
+	} {
+		t.Run(tt.dir, func(t *testing.T) {
+			t.Chdir(filepath.Join(base, tt.dir))
+			want := tt.want
+			if want != "" {
+				want = filepath.Join(base, want)
+			}
+			if got := configRepoPath(); got != want {
+				t.Fatalf("configRepoPath() = %q, want %q", got, want)
+			}
+		})
+	}
+}
