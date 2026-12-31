@@ -15,6 +15,7 @@ import (
 	"charm.land/lipgloss/v2"
 	appscreen "github.com/chmouel/lazyworktree/internal/app/screen"
 	"github.com/chmouel/lazyworktree/internal/app/services"
+	"github.com/chmouel/lazyworktree/internal/cli"
 	"github.com/chmouel/lazyworktree/internal/models"
 	"github.com/chmouel/lazyworktree/internal/utils"
 )
@@ -932,6 +933,7 @@ func (m *Model) performMergedWorktreeCheck() tea.Cmd {
 	// Build checklist items (pre-check clean worktrees, uncheck dirty ones)
 	items := make([]appscreen.ChecklistItem, 0, len(candidateMap)+len(orphanedDirs))
 
+	active := services.ActiveAgentDirs(m.config.AgentProcessScan)
 	// Add merged worktrees and stale branches
 	for branch, info := range candidateMap {
 		if info.wt == nil {
@@ -962,6 +964,13 @@ func (m *Model) performMergedWorktreeCheck() tea.Cmd {
 
 		// Check for uncommitted changes
 		hasDirtyChanges := info.wt.Dirty || info.wt.Untracked > 0 || info.wt.Modified > 0 || info.wt.Staged > 0
+		busy := services.ContainsWorktreePath(info.wt.Path, active)
+		if busy {
+			desc += " - active agent (protected)"
+		}
+		if info.wt.Locked {
+			desc += " - locked"
+		}
 		if hasDirtyChanges {
 			desc += " - HAS UNCOMMITTED CHANGES!"
 		}
@@ -970,7 +979,7 @@ func (m *Model) performMergedWorktreeCheck() tea.Cmd {
 			ID:          branch,
 			Label:       wtName,
 			Description: desc,
-			Checked:     !hasDirtyChanges, // Uncheck dirty worktrees by default
+			Checked:     !hasDirtyChanges && !busy && !info.wt.Locked,
 		})
 	}
 
@@ -1032,15 +1041,21 @@ func (m *Model) performMergedWorktreeCheck() tea.Cmd {
 			orphansDeleted := 0
 
 			// Prune merged worktrees
+			active := services.ActiveAgentDirs(m.config.AgentProcessScan)
 			for _, wt := range toPrune {
+				status, err := m.state.services.git.RunGitWithCombinedOutput(m.ctx, []string{"git", "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"}, wt.Path, nil)
+				if wt.Locked || services.ContainsWorktreePath(wt.Path, active) || err != nil || len(status) > 0 {
+					failed++
+					continue
+				}
 				// Run terminate commands for each worktree with its environment
 				if len(terminateCmds) > 0 {
 					env := m.buildCommandEnvForWorktree(wt)
 					_ = m.state.services.git.ExecuteCommands(m.ctx, terminateCmds, wt.Path, env)
 				}
 
-				ok1 := m.state.services.git.RunCommandChecked(m.ctx, []string{"git", "worktree", "remove", "--force", wt.Path}, "", fmt.Sprintf("Failed to remove worktree %s", wt.Path))
-				ok2 := m.state.services.git.RunCommandChecked(m.ctx, []string{"git", "branch", "-D", wt.Branch}, "", fmt.Sprintf("Failed to delete branch %s", wt.Branch))
+				ok1 := m.state.services.git.RunCommandChecked(m.ctx, []string{"git", "worktree", "remove", wt.Path}, "", fmt.Sprintf("Failed to remove worktree %s", wt.Path))
+				ok2 := ok1 && m.state.services.git.RunCommandChecked(m.ctx, []string{"git", "branch", "-D", wt.Branch}, "", fmt.Sprintf("Failed to delete branch %s", wt.Branch))
 				if ok1 {
 					m.closeHerdrWorktreeWorkspaces(wt.Path)
 				}
@@ -1061,27 +1076,12 @@ func (m *Model) performMergedWorktreeCheck() tea.Cmd {
 				}
 			}
 
-			// Delete orphaned directories
-			// Re-fetch valid paths to ensure we have current state
-			validPaths := m.getValidWorktreePaths()
-			repoDir := m.getRepoWorktreeDir()
-
 			for _, orphanPath := range orphansToDelete {
-				// Re-validate: skip if now registered with git
-				if validPaths != nil {
-					normalizedPath := normalizePath(orphanPath)
-					if validPaths[normalizedPath] {
-						// Path is now a valid worktree, skip deletion
-						continue
-					}
-				}
-
-				// Verify path is still within expected repo directory bounds
-				if !strings.HasPrefix(orphanPath, repoDir) {
+				refs := m.state.services.git.GetWorktreeRefs(m.ctx)
+				if !cli.SafeCleanupOrphan(orphanPath, m.getRepoWorktreeDir(), refs) || services.ContainsWorktreePath(orphanPath, active) {
 					failed++
 					continue
 				}
-
 				if err := os.RemoveAll(orphanPath); err != nil {
 					failed++
 				} else {
@@ -1101,8 +1101,34 @@ func (m *Model) performMergedWorktreeCheck() tea.Cmd {
 			}
 		}
 
-		// Check trust for repo commands before running
-		return m.runCommandsWithTrust(terminateCmds, "", nil, pruneRoutine)
+		// Resolve trust here so commands run only inside eligible worktrees.
+		run := func() tea.Cmd {
+			if len(terminateCmds) == 0 || len(toPrune) == 0 {
+				return pruneRoutine
+			}
+			decision, path := m.commandTrust()
+			switch decision {
+			case commandTrustSkip:
+				terminateCmds = nil
+			case commandTrustPrompt:
+				trust := appscreen.NewTrustScreen(path, terminateCmds, m.theme)
+				trust.OnTrust = func() tea.Cmd {
+					_ = m.state.services.trustManager.TrustFile(path)
+					return pruneRoutine
+				}
+				trust.OnBlock = func() tea.Cmd { terminateCmds = nil; return pruneRoutine }
+				m.state.ui.screenManager.Set(trust)
+				return nil
+			}
+			return pruneRoutine
+		}
+		if len(orphansToDelete) > 0 {
+			confirm := appscreen.NewConfirmScreenWithDefault("Delete these unregistered directories and all their contents?\n\n"+strings.Join(orphansToDelete, "\n"), 1, m.theme)
+			confirm.OnConfirm = run
+			m.state.ui.screenManager.Set(confirm)
+			return nil
+		}
+		return run()
 	}
 
 	checkScreen.OnCancel = func() tea.Cmd {

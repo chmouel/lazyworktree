@@ -161,6 +161,7 @@ Commit Status Indicators:
 - m: Rename selected worktree
 - D: Delete selected worktree
 - A: Absorb worktree into main (merge or rebase based on configuration, then delete)
+- Preview removals with lazyworktree cleanup --dry-run. Cleanup protects active agents and asks before deleting non-empty unregistered directories.
 - CLI: lazyworktree absorb <worktree> integrates a clean worktree into main. Use --no-branch to keep its branch.
 - X: Prune merged worktrees and stale branches (auto-refreshes PR data; enable prune_stale_branches to include merged branches without worktrees)
 - !: Run arbitrary shell command in selected worktree

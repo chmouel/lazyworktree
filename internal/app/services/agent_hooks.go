@@ -243,6 +243,10 @@ func (s *AgentHookService) EnsureDir() error {
 
 // Drain consumes all pending spool files and folds them into session states.
 func (s *AgentHookService) Drain() {
+	s.readEvents(true)
+}
+
+func (s *AgentHookService) readEvents(consume bool) {
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
@@ -271,11 +275,15 @@ func (s *AgentHookService) Drain() {
 		var event models.AgentHookEvent
 		if err := json.Unmarshal(data, &event); err != nil {
 			s.logf("agent hooks: decode %s: %v", name, err)
-			s.removeSpoolFile(path, name)
+			if consume {
+				s.removeSpoolFile(path, name)
+			}
 			continue
 		}
 		s.applyLocked(event)
-		s.removeSpoolFile(path, name)
+		if consume {
+			s.removeSpoolFile(path, name)
+		}
 	}
 	s.pruneLocked(time.Now())
 }
@@ -417,4 +425,46 @@ func (s *AgentHookService) PIDAlive(pid int) bool {
 	alive := s.pidAlive
 	s.mu.Unlock()
 	return alive(pid)
+}
+
+// ActiveAgentDirs snapshots live agent working directories without consuming
+// the TUI's pending events or rewriting the session registry.
+func ActiveAgentDirs(scan bool) []string {
+	hooks := NewAgentHookService(AgentHookSpoolDir(), nil)
+	hooks.readEvents(false)
+	previous, _ := newFileSessionRegistryStore().Load()
+	hooks.RestoreSessions(previous)
+	var dirs []string
+	states := hooks.States()
+	for i := range states {
+		state := &states[i]
+		if !state.Ended && state.CWD != "" && hooks.PIDAlive(state.PID) {
+			dirs = append(dirs, state.CWD)
+		}
+	}
+	if scan {
+		processes, _ := NewAgentProcessService(nil).Refresh()
+		for _, proc := range processes {
+			if proc.CWD != "" {
+				dirs = append(dirs, proc.CWD)
+			}
+		}
+	}
+	return dirs
+}
+
+// ContainsWorktreePath reports whether any of the paths is at or below root.
+func ContainsWorktreePath(root string, paths []string) bool {
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+	for _, path := range paths {
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			path = resolved
+		}
+		if rel, err := filepath.Rel(root, path); err == nil && filepath.IsLocal(rel) {
+			return true
+		}
+	}
+	return false
 }

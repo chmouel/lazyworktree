@@ -17,7 +17,7 @@ _[More screenshots](https://chmouel.github.io/lazyworktree/#screenshots)_
 
 ## Main Features
 
-- Worktree management: Create worktrees from branches, PRs/MRs, or issues; clean up merged worktrees without discarding uncommitted changes; list and switch between worktrees.
+- Worktree management: Create worktrees from branches, PRs/MRs or issues. Preview cleanup before removing merged worktrees.
 - CI and PR/MR status: View GitHub Actions and GitLab CI results, PR/MR details, and logs.
 - Agent sessions pane: View confirmed active Claude, Codex, Copilot, and pi sessions attached to the selected worktree.
 - Command palette: Press `?` to open the palette for actions and custom commands.

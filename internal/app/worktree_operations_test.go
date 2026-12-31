@@ -12,6 +12,7 @@ import (
 	appscreen "github.com/chmouel/lazyworktree/internal/app/screen"
 	"github.com/chmouel/lazyworktree/internal/config"
 	"github.com/chmouel/lazyworktree/internal/models"
+	"github.com/stretchr/testify/require"
 )
 
 func TestShowRenameWorktreeRenamesBranchWhenWorktreeNameMatches(t *testing.T) {
@@ -1063,4 +1064,23 @@ func TestCreateFromChangesTargetPathIncludesRepoKey(t *testing.T) {
 	if !strings.Contains(inputScr.ErrorMsg, filepath.Join("myorg", "myrepo")) {
 		t.Fatalf("target path should include repo key (org/repo layout), got %q", inputScr.ErrorMsg)
 	}
+}
+
+func TestPruneOrphanAsksBeforeDeleting(t *testing.T) {
+	cfg := &config.AppConfig{WorktreeDir: t.TempDir(), DisablePR: true}
+	m := NewModel(cfg, "")
+	m.repoKey = "test-repo"
+	root := filepath.Join(cfg.WorktreeDir, m.repoKey)
+	orphan := filepath.Join(root, "personal")
+	require.NoError(t, os.MkdirAll(orphan, 0o750))
+	mockGitWorktreeList(t, m, filepath.Join(root, "registered"))
+	m.performMergedWorktreeCheck()
+	checklist, ok := m.state.ui.screenManager.Current().(*appscreen.ChecklistScreen)
+	require.True(t, ok)
+	require.Nil(t, checklist.OnSubmit([]appscreen.ChecklistItem{{ID: "orphan:" + orphan}}))
+	confirm, ok := m.state.ui.screenManager.Current().(*appscreen.ConfirmScreen)
+	require.True(t, ok)
+	require.Equal(t, 1, confirm.SelectedButton)
+	require.Contains(t, confirm.Message, orphan)
+	require.DirExists(t, orphan)
 }

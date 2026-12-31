@@ -83,6 +83,13 @@ Worktrees are created under:
 
 Customise this with the `worktree_dir` configuration option.
 
+## Pruning worktrees
+
+[`cleanup --dry-run`](../cli/cleanup.md) previews removals from the shell.
+The prune checklist leaves worktrees with local changes or detected live
+agents unticked. Pruning checks again before removal and asks separately
+before deleting unregistered directories.
+
 ## Creation Sources
 
 Press `c` to open the creation menu with the following modes:

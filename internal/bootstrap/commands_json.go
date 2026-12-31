@@ -72,6 +72,7 @@ type cleanupItemJSON struct {
 
 // cleanupJSON is the JSON output for the cleanup subcommand.
 type cleanupJSON struct {
+	DryRun    bool              `json:"dry_run,omitempty"`
 	Worktrees int               `json:"worktrees"`
 	Branches  int               `json:"branches"`
 	Orphans   int               `json:"orphans"`

@@ -961,7 +961,8 @@ func TestCleanupCommandCompletion(t *testing.T) {
 		"lazyworktree", "cleanup", "--generate-shell-completion",
 	})
 	assert.Contains(t, out, "--all:Clean up every candidate without prompting")
-	assert.Contains(t, out, "--json:Output result as JSON (requires --all)")
+	assert.Contains(t, out, "--json:Output result as JSON (requires --all or --dry-run)")
+	assert.Contains(t, out, "--dry-run:")
 }
 
 func TestEmitCleanupJSON(t *testing.T) {

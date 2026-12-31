@@ -9,13 +9,25 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/chmouel/lazyworktree/internal/app/services"
 	"github.com/chmouel/lazyworktree/internal/config"
 	"github.com/chmouel/lazyworktree/internal/git"
 	"github.com/chmouel/lazyworktree/internal/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func (f *fakeGitService) GetWorktreeRefs(context.Context) []*models.WorktreeInfo { return f.worktrees }
+
+func TestCleanupProtectsNestedWorktree(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "group")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	assert.False(t, SafeCleanupOrphan(dir, root, nil))
+	assert.False(t, SafeCleanupOrphan(dir, root, []*models.WorktreeInfo{{Path: filepath.Join(dir, "linked")}}))
+}
 
 func TestCleanupWorktreeDetectsIgnoredSubmoduleChanges(t *testing.T) {
 	t.Parallel()
@@ -133,7 +145,7 @@ func TestCleanupInteractiveSelection(t *testing.T) {
 	cfg.PruneStaleBranches = true
 
 	var stderr bytes.Buffer
-	summary, err := Cleanup(context.Background(), svc, cfg, false, false, strings.NewReader("1,3\n"), &stderr)
+	summary, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: false, JSON: false}, strings.NewReader("1,3\n"), &stderr)
 	require.NoError(t, err)
 
 	assert.Contains(t, stderr.String(), "[1] worktree feature")
@@ -144,7 +156,7 @@ func TestCleanupInteractiveSelection(t *testing.T) {
 	assert.Contains(t, stderr.String(), "uncommitted changes")
 	assert.Contains(t, stderr.String(), "1 orphaned directory removed")
 	assert.NoDirExists(t, orphanPath)
-	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", "--force", featurePath))
+	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", featurePath))
 	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "branch", "-D", "feature"))
 	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "branch", "-D", "stale"))
 	assert.Equal(t, 1, summary.Skipped)
@@ -183,7 +195,7 @@ func TestCleanupAllIncludesEveryCandidate(t *testing.T) {
 	cfg.PruneStaleBranches = true
 
 	var stderr bytes.Buffer
-	summary, err := Cleanup(context.Background(), svc, cfg, true, false, strings.NewReader(""), &stderr)
+	summary, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: true, JSON: false}, strings.NewReader(""), &stderr)
 	require.NoError(t, err)
 
 	assert.NotContains(t, stderr.String(), "Select items")
@@ -247,7 +259,7 @@ esac
 	cfg.DisablePR = true
 
 	var stderr bytes.Buffer
-	summary, err := Cleanup(context.Background(), svc, cfg, true, false, strings.NewReader(""), &stderr)
+	summary, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: true, JSON: false}, strings.NewReader(""), &stderr)
 	require.NoError(t, err)
 	assert.Equal(t, 1, summary.Orphans)
 	assert.NoDirExists(t, orphanPath)
@@ -290,7 +302,7 @@ func TestCleanupAllSkipsDirtyWorktreeAndContinues(t *testing.T) {
 	cfg.PruneStaleBranches = true
 
 	var stderr bytes.Buffer
-	summary, err := Cleanup(context.Background(), svc, cfg, true, false, strings.NewReader(""), &stderr)
+	summary, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: true, JSON: false}, strings.NewReader(""), &stderr)
 	require.NoError(t, err)
 
 	assert.Contains(t, stderr.String(), "1 merged worktree removed")
@@ -299,8 +311,8 @@ func TestCleanupAllSkipsDirtyWorktreeAndContinues(t *testing.T) {
 	assert.Contains(t, stderr.String(), "1 orphaned directory removed")
 	assert.Contains(t, stderr.String(), "  • clean\n")
 	assert.Contains(t, stderr.String(), "  • feature (uncommitted changes)")
-	assert.True(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", "--force", cleanPath))
-	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", "--force", featurePath))
+	assert.True(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", cleanPath))
+	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", featurePath))
 	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "branch", "-D", "feature"))
 	assert.True(t, commandWasRun(svc.runCommandCheckedCalls, "git", "branch", "-D", "stale"))
 	assert.NoDirExists(t, orphanPath)
@@ -338,11 +350,11 @@ func TestCleanupRechecksWorktreeStatusBeforeRemoval(t *testing.T) {
 	cfg.DisablePR = true
 
 	var stderr bytes.Buffer
-	summary, err := Cleanup(context.Background(), svc, cfg, true, false, strings.NewReader(""), &stderr)
+	summary, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: true, JSON: false}, strings.NewReader(""), &stderr)
 	require.NoError(t, err)
 
 	assert.Contains(t, stderr.String(), "1 merged worktree skipped")
-	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", "--force", featurePath))
+	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", featurePath))
 	assert.Equal(t, 1, summary.Skipped)
 	assert.Equal(t, 0, summary.Failures)
 }
@@ -375,11 +387,11 @@ func TestCleanupSkipsWorktreeWhenStatusCannotBeVerified(t *testing.T) {
 	cfg.DisablePR = true
 
 	var stderr bytes.Buffer
-	summary, err := Cleanup(context.Background(), svc, cfg, true, false, strings.NewReader(""), &stderr)
+	summary, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: true, JSON: false}, strings.NewReader(""), &stderr)
 	require.NoError(t, err)
 
 	assert.Contains(t, stderr.String(), "status could not be verified")
-	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", "--force", featurePath))
+	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "worktree", "remove", featurePath))
 	assert.Equal(t, 1, summary.Skipped)
 	assert.Equal(t, "could not verify worktree status", summary.Items[0].SkipReason)
 }
@@ -403,7 +415,7 @@ func TestCleanupCancelled(t *testing.T) {
 	cfg.DisablePR = true
 
 	var stderr bytes.Buffer
-	_, err := Cleanup(context.Background(), svc, cfg, false, false, strings.NewReader("\n"), &stderr)
+	_, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: false, JSON: false}, strings.NewReader("\n"), &stderr)
 	require.NoError(t, err)
 	assert.Contains(t, stderr.String(), "Cleanup cancelled.")
 	assert.Empty(t, svc.runCommandCheckedCalls)
@@ -452,12 +464,13 @@ func TestCleanupReportsFailures(t *testing.T) {
 	cfg.DisablePR = true
 
 	var stderr bytes.Buffer
-	summary, err := Cleanup(context.Background(), svc, cfg, true, false, strings.NewReader(""), &stderr)
+	summary, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: true, JSON: false}, strings.NewReader(""), &stderr)
 	require.ErrorContains(t, err, "cleanup completed with 1 failure")
 	assert.Contains(t, stderr.String(), "1 failure")
 
 	require.Len(t, summary.Items, 1)
 	assert.True(t, summary.Items[0].Failed)
+	assert.False(t, commandWasRun(svc.runCommandCheckedCalls, "git", "branch", "-D", "feature"))
 	assert.NotEmpty(t, summary.Items[0].Error)
 	assert.Equal(t, 1, summary.Failures)
 }
@@ -475,7 +488,7 @@ func TestCleanupJSONRequiresAll(t *testing.T) {
 	cfg.DisablePR = true
 
 	var stderr bytes.Buffer
-	_, err := Cleanup(context.Background(), svc, cfg, false, true, strings.NewReader(""), &stderr)
+	_, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: false, JSON: true}, strings.NewReader(""), &stderr)
 	require.ErrorContains(t, err, "--json requires --all")
 	assert.Empty(t, svc.runCommandCheckedCalls)
 }
@@ -505,7 +518,7 @@ func TestCleanupJSONSuppressesSummaryAndTerminateNoise(t *testing.T) {
 	cfg.TerminateCommands = []string{"true"}
 
 	var stderr bytes.Buffer
-	summary, err := Cleanup(context.Background(), svc, cfg, true, true, strings.NewReader(""), &stderr)
+	summary, err := Cleanup(context.Background(), svc, cfg, CleanupOptions{All: true, JSON: true}, strings.NewReader(""), &stderr)
 	require.NoError(t, err)
 
 	assert.NotContains(t, stderr.String(), "Cleanup complete")
@@ -534,4 +547,57 @@ func commandWasRun(calls [][]string, want ...string) bool {
 		}
 	}
 	return false
+}
+
+func TestCleanupPreviewAndOrphanConfirmation(t *testing.T) {
+	cfg := config.DefaultConfig()
+	cfg.DisablePR = true
+	cfg.WorktreeDir = t.TempDir()
+	root := filepath.Join(cfg.WorktreeDir, "repo")
+	orphan := filepath.Join(root, "unrelated")
+	require.NoError(t, os.MkdirAll(orphan, 0o750))
+	file := filepath.Join(orphan, "my-data")
+	require.NoError(t, os.WriteFile(file, []byte("keep me"), 0o600))
+	svc := &fakeGitService{resolveRepoName: "repo", mainWorktreePath: "/main", mainBranch: "main", mergedBranches: []string{"done"}, runCommandCheckedOK: true, worktrees: []*models.WorktreeInfo{{Path: "/main", IsMain: true, Branch: "main"}, {Path: filepath.Join(root, "done"), Branch: "done"}}}
+	var stderr bytes.Buffer
+	summary, err := Cleanup(t.Context(), svc, cfg, CleanupOptions{DryRun: true}, nil, &stderr)
+	require.NoError(t, err)
+	assert.True(t, summary.DryRun)
+	assert.Equal(t, 1, summary.Worktrees)
+	assert.Equal(t, 1, summary.Skipped)
+	assert.Contains(t, stderr.String(), "Would remove")
+	assert.Contains(t, stderr.String(), "requires confirmation")
+	assert.Empty(t, svc.runCommandCheckedCalls)
+	assert.Empty(t, svc.lastExecutedCommands)
+	svc.mergedBranches = nil
+	for _, input := range []string{"", "1\nno\n", "1\nyes\n"} {
+		_, err = Cleanup(t.Context(), svc, cfg, CleanupOptions{All: input == ""}, strings.NewReader(input), &stderr)
+		require.NoError(t, err)
+		if strings.Contains(input, "yes") {
+			assert.NoDirExists(t, orphan)
+		} else {
+			assert.FileExists(t, file)
+		}
+	}
+}
+
+func TestCleanupProtectsActiveAgent(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	cfg := config.DefaultConfig()
+	cfg.DisablePR = true
+	cfg.WorktreeDir = t.TempDir()
+	wt := filepath.Join(cfg.WorktreeDir, "repo", "done")
+	dir := filepath.Join(wt, "sub")
+	require.NoError(t, os.MkdirAll(dir, 0o750))
+	spool := services.AgentHookSpoolDir()
+	require.NoError(t, services.WriteAgentHookEvent(spool, models.AgentHookEvent{SessionID: "abc", Agent: models.AgentKindClaude, CWD: dir, PID: os.Getpid(), Timestamp: time.Now(), HookEventName: models.AgentHookSessionStart}))
+	svc := &fakeGitService{resolveRepoName: "repo", mainWorktreePath: "/main", mainBranch: "main", mergedBranches: []string{"done"}, worktrees: []*models.WorktreeInfo{{Path: "/main", IsMain: true, Branch: "main"}, {Path: wt, Branch: "done"}}}
+	for _, preview := range []bool{true, false} {
+		summary, err := Cleanup(t.Context(), svc, cfg, CleanupOptions{All: true, DryRun: preview, JSON: true}, nil, &bytes.Buffer{})
+		require.NoError(t, err)
+		require.Len(t, summary.Items, 1)
+		assert.Equal(t, "active agent session", summary.Items[0].SkipReason)
+		assert.Empty(t, svc.runCommandCheckedCalls)
+	}
 }

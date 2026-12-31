@@ -18,6 +18,7 @@ import (
 
 type cleanupGitService interface {
 	gitService
+	GetWorktreeRefs(context.Context) []*models.WorktreeInfo
 	GetMainBranch(ctx context.Context) string
 	GetMergedBranches(ctx context.Context, baseBranch string) []string
 	RunGitWithCombinedOutput(ctx context.Context, args []string, cwd string, env map[string]string) ([]byte, error)
@@ -37,6 +38,7 @@ type cleanupCandidate struct {
 	branch     string
 	source     string
 	orphanPath string
+	confirmed  bool
 }
 
 type cleanupResult struct {
@@ -71,6 +73,7 @@ type CleanupItem struct {
 // CleanupSummary reports the aggregate counts and per-item detail of a cleanup
 // run so callers can render human-readable or machine-readable output.
 type CleanupSummary struct {
+	DryRun    bool
 	Worktrees int
 	Branches  int
 	Orphans   int
@@ -79,22 +82,23 @@ type CleanupSummary struct {
 	Items     []CleanupItem
 }
 
-// Cleanup finds merged worktrees, configured stale branches, and orphaned
-// worktree directories. It prompts for a numbered selection unless all is true.
-// When jsonOutput is true it requires all (non-interactive) and returns a
-// structured summary for machine-readable rendering while suppressing progress
-// messages such as terminate command notices.
+// CleanupOptions controls selection and reporting for cleanup.
+type CleanupOptions struct {
+	All, JSON, DryRun bool
+}
+
+// Cleanup previews or removes selected worktrees, stale branches and orphans.
 func Cleanup(
 	ctx context.Context,
 	gitSvc cleanupGitService,
 	cfg *config.AppConfig,
-	all bool,
-	jsonOutput bool,
+	opts CleanupOptions,
 	stdin io.Reader,
 	stderr io.Writer,
 ) (CleanupSummary, error) {
+	all, jsonOutput := opts.All || opts.DryRun, opts.JSON
 	if jsonOutput && !all {
-		return CleanupSummary{}, fmt.Errorf("--json requires --all")
+		return CleanupSummary{}, fmt.Errorf("--json requires --all or --dry-run")
 	}
 
 	candidates, repoDir, err := findCleanupCandidates(ctx, gitSvc, cfg, stderr)
@@ -105,7 +109,7 @@ func Cleanup(
 		if !jsonOutput {
 			fmt.Fprintln(stderr, "Nothing to clean up.")
 		}
-		return CleanupSummary{}, nil
+		return CleanupSummary{DryRun: opts.DryRun}, nil
 	}
 
 	selected := candidates
@@ -120,8 +124,9 @@ func Cleanup(
 		}
 	}
 
-	result := executeCleanup(ctx, gitSvc, cfg, repoDir, selected, jsonOutput, stderr)
+	result := executeCleanup(ctx, gitSvc, cfg, repoDir, selected, opts, stderr)
 	summary := CleanupSummary{
+		DryRun:    opts.DryRun,
 		Worktrees: result.worktrees,
 		Branches:  result.branches,
 		Orphans:   result.orphans,
@@ -129,7 +134,18 @@ func Cleanup(
 		Failures:  result.failures,
 		Items:     result.items,
 	}
-	if !jsonOutput {
+	if opts.DryRun && !jsonOutput {
+		for _, item := range result.items {
+			action := "Would remove"
+			if item.Skipped {
+				action = "Would skip (" + item.SkipReason + ")"
+			}
+			if item.Failed {
+				action = "Cannot remove (" + item.Error + ")"
+			}
+			fmt.Fprintln(stderr, strings.TrimSpace(fmt.Sprintf("%s %s %s %s", action, item.Kind, item.Path, item.Branch)))
+		}
+	} else if !jsonOutput {
 		fmt.Fprintln(stderr, formatCleanupResult(result))
 	}
 	if result.failures > 0 {
@@ -233,11 +249,24 @@ func findCleanupOrphans(repoDir string, worktrees []*models.WorktreeInfo) []stri
 }
 
 func normaliseCleanupPath(path string) string {
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return filepath.Clean(path)
+	// Registrations can outlive the directory. Resolve the existing ancestors
+	// so a symlinked root still matches a missing nested worktree.
+	path = filepath.Clean(path)
+	if abs, err := filepath.Abs(path); err == nil {
+		path = abs
 	}
-	return filepath.Clean(resolved)
+	suffix := ""
+	for {
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			return filepath.Join(resolved, suffix)
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return filepath.Join(path, suffix)
+		}
+		suffix = filepath.Join(filepath.Base(path), suffix)
+		path = parent
+	}
 }
 
 func promptCleanupSelection(candidates []cleanupCandidate, stdin io.Reader, stderr io.Writer) ([]cleanupCandidate, error) {
@@ -268,7 +297,12 @@ func promptCleanupSelection(candidates []cleanupCandidate, stdin io.Reader, stde
 
 	selected := make([]cleanupCandidate, 0, len(indices))
 	for _, index := range indices {
-		selected = append(selected, candidates[index-1])
+		candidate := candidates[index-1]
+		if candidate.kind == cleanupOrphan && !emptyDirectory(candidate.orphanPath) {
+			fmt.Fprintf(stderr, "Delete %q and all its contents? Type yes to confirm: ", candidate.orphanPath)
+			candidate.confirmed = scanner.Scan() && strings.TrimSpace(scanner.Text()) == "yes"
+		}
+		selected = append(selected, candidate)
 	}
 	return selected, nil
 }
@@ -343,16 +377,26 @@ func executeCleanup(
 	cfg *config.AppConfig,
 	repoDir string,
 	candidates []cleanupCandidate,
-	silent bool,
+	opts CleanupOptions,
 	stderr io.Writer,
 ) cleanupResult {
-	gitSvc.RunGit(ctx, []string{"git", "worktree", "prune"}, "", []int{0}, true, true)
-
-	validPaths, validPathsOK := refreshedCleanupPaths(ctx, gitSvc)
+	silent := opts.JSON
+	if !opts.DryRun {
+		gitSvc.RunGit(ctx, []string{"git", "worktree", "prune"}, "", []int{0}, true, true)
+	}
+	active := appservices.ActiveAgentDirs(cfg.AgentProcessScan)
 	result := cleanupResult{}
 	for _, candidate := range candidates {
 		switch candidate.kind {
 		case cleanupWorktree:
+			if appservices.ContainsWorktreePath(candidate.worktree.Path, active) {
+				appendSkippedCleanupItem(&result, candidate, "active agent session")
+				continue
+			}
+			if candidate.worktree.Locked {
+				appendSkippedCleanupItem(&result, candidate, "locked worktree")
+				continue
+			}
 			hasChanges, err := cleanupWorktreeHasUncommittedChanges(ctx, gitSvc, candidate.worktree.Path)
 			if err != nil {
 				appendSkippedCleanupItem(&result, candidate, "could not verify worktree status")
@@ -366,14 +410,19 @@ func executeCleanup(
 				continue
 			}
 
+			if opts.DryRun {
+				result.worktrees++
+				result.items = append(result.items, CleanupItem{Kind: CleanupKindWorktree, Path: candidate.worktree.Path, Branch: candidate.branch, Source: candidate.source})
+				continue
+			}
 			runCleanupTerminateCommands(ctx, gitSvc, cfg, candidate.worktree, silent, stderr)
 			removed := gitSvc.RunCommandChecked(
 				ctx,
-				[]string{"git", "worktree", "remove", "--force", candidate.worktree.Path},
+				[]string{"git", "worktree", "remove", candidate.worktree.Path},
 				"",
 				fmt.Sprintf("Failed to remove worktree %s", candidate.worktree.Path),
 			)
-			branchDeleted := gitSvc.RunCommandChecked(
+			branchDeleted := removed && gitSvc.RunCommandChecked(
 				ctx,
 				[]string{"git", "branch", "-D", candidate.branch},
 				"",
@@ -394,11 +443,11 @@ func executeCleanup(
 			} else {
 				result.failures++
 				item.Failed = true
-				item.Error = worktreeCleanupError(removed, branchDeleted)
+				item.Error = worktreeCleanupError(removed)
 			}
 			result.items = append(result.items, item)
 		case cleanupBranch:
-			deleted := gitSvc.RunCommandChecked(
+			deleted := opts.DryRun || gitSvc.RunCommandChecked(
 				ctx,
 				[]string{"git", "branch", "-D", candidate.branch},
 				"",
@@ -408,7 +457,7 @@ func executeCleanup(
 				Kind:          CleanupKindBranch,
 				Branch:        candidate.branch,
 				Source:        candidate.source,
-				BranchDeleted: deleted,
+				BranchDeleted: deleted && !opts.DryRun,
 			}
 			if deleted {
 				result.branches++
@@ -423,7 +472,7 @@ func executeCleanup(
 				Kind: CleanupKindOrphan,
 				Path: candidate.orphanPath,
 			}
-			if !validPathsOK || !safeCleanupOrphan(candidate.orphanPath, repoDir, validPaths) {
+			if !SafeCleanupOrphan(candidate.orphanPath, repoDir, gitSvc.GetWorktreeRefs(ctx)) {
 				fmt.Fprintf(stderr, "Warning: skipped orphaned directory %s because it could not be revalidated safely\n", candidate.orphanPath)
 				result.failures++
 				item.Failed = true
@@ -431,7 +480,27 @@ func executeCleanup(
 				result.items = append(result.items, item)
 				continue
 			}
-			if err := os.RemoveAll(candidate.orphanPath); err != nil {
+			if appservices.ContainsWorktreePath(candidate.orphanPath, active) {
+				item.SkipReason = "active agent session"
+			} else if !candidate.confirmed && !emptyDirectory(candidate.orphanPath) {
+				item.SkipReason = "non-empty directory requires confirmation"
+			}
+			if item.SkipReason != "" {
+				item.Skipped = true
+				result.skipped++
+				result.items = append(result.items, item)
+				continue
+			}
+			if opts.DryRun {
+				result.orphans++
+				result.items = append(result.items, item)
+				continue
+			}
+			remove := os.Remove
+			if candidate.confirmed {
+				remove = os.RemoveAll
+			}
+			if err := remove(candidate.orphanPath); err != nil {
 				fmt.Fprintf(stderr, "Warning: failed to remove orphaned directory %s: %v\n", candidate.orphanPath, err)
 				result.failures++
 				item.Failed = true
@@ -472,15 +541,11 @@ func cleanupWorktreeHasUncommittedChanges(ctx context.Context, gitSvc cleanupGit
 }
 
 // worktreeCleanupError describes which step of a worktree cleanup failed.
-func worktreeCleanupError(removed, branchDeleted bool) string {
-	switch {
-	case !removed && !branchDeleted:
-		return "failed to remove worktree and delete branch"
-	case !removed:
-		return "failed to remove worktree"
-	default:
-		return "failed to delete branch"
+func worktreeCleanupError(removed bool) string {
+	if !removed {
+		return "removal failed, branch retained. Check git worktree list before retrying"
 	}
+	return "worktree removed, check the remaining branch with git branch"
 }
 
 func runCleanupTerminateCommands(
@@ -502,24 +567,35 @@ func runCleanupTerminateCommands(
 	}
 }
 
-func refreshedCleanupPaths(ctx context.Context, gitSvc cleanupGitService) (map[string]struct{}, bool) {
-	worktrees, err := gitSvc.GetWorktrees(ctx)
-	if err != nil || len(worktrees) == 0 {
-		return nil, false
+func emptyDirectory(path string) bool {
+	dir, err := os.Open(path) // #nosec G304 -- inspect a candidate directory without reading its files
+	if err != nil {
+		return false
 	}
-	paths := make(map[string]struct{}, len(worktrees))
-	for _, wt := range worktrees {
-		if wt != nil {
-			paths[normaliseCleanupPath(wt.Path)] = struct{}{}
-		}
-	}
-	return paths, len(paths) > 0
+	defer func() { _ = dir.Close() }()
+	_, err = dir.Readdirnames(1)
+	return err == io.EOF
 }
 
-func safeCleanupOrphan(path, repoDir string, validPaths map[string]struct{}) bool {
-	normalisedPath := normaliseCleanupPath(path)
-	if _, exists := validPaths[normalisedPath]; exists {
+// SafeCleanupOrphan checks a direct child against fresh Git registrations,
+// including nested worktrees which must never be removed with their parent.
+func SafeCleanupOrphan(path, repoDir string, refs []*models.WorktreeInfo) bool {
+	if len(refs) == 0 {
 		return false
+	}
+	normalisedPath := normaliseCleanupPath(path)
+	info, err := os.Lstat(path)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	for _, ref := range refs {
+		if ref == nil || ref.Path == "" {
+			return false
+		}
+		registered := normaliseCleanupPath(ref.Path)
+		if registered == normalisedPath || strings.HasPrefix(registered, normalisedPath+string(filepath.Separator)) {
+			return false
+		}
 	}
 
 	rel, err := filepath.Rel(normaliseCleanupPath(repoDir), normalisedPath)
@@ -588,7 +664,11 @@ func formatCleanupResult(result cleanupResult) string {
 		}
 	}
 	if result.skipped > 0 {
-		parts = append(parts, fmt.Sprintf("%d merged %s skipped", result.skipped, pluralise(result.skipped, "worktree", "worktrees")))
+		label := pluralise(result.skipped, "merged worktree", "merged worktrees")
+		if slices.ContainsFunc(result.items, func(i CleanupItem) bool { return i.Kind == CleanupKindOrphan && i.Skipped }) {
+			label = pluralise(result.skipped, "item", "items")
+		}
+		parts = append(parts, fmt.Sprintf("%d %s skipped", result.skipped, label))
 		for _, item := range result.items {
 			if item.Skipped {
 				name := filepath.Base(item.Path)
@@ -610,6 +690,11 @@ func formatCleanupResult(result cleanupResult) string {
 	}
 	msg := "Cleanup complete: " + strings.Join(parts, ", ") + "."
 	detailLines := slices.Concat(wtLines, skippedLines)
+	for _, item := range result.items {
+		if item.Failed {
+			detailLines = append(detailLines, fmt.Sprintf("  • %s %s (%s)", item.Path, item.Branch, item.Error))
+		}
+	}
 	if len(detailLines) > 0 {
 		msg += "\n" + strings.Join(detailLines, "\n")
 	}

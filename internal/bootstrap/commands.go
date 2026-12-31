@@ -398,7 +398,11 @@ func cleanupCommand() *appiCli.Command {
 			},
 			&appiCli.BoolFlag{
 				Name:  "json",
-				Usage: "Output result as JSON (requires --all)",
+				Usage: "Output result as JSON (requires --all or --dry-run)",
+			},
+			&appiCli.BoolFlag{
+				Name:  "dry-run",
+				Usage: "Preview cleanup without removing anything",
 			},
 		},
 	}
@@ -1274,15 +1278,15 @@ func handleCleanupAction(ctx context.Context, cmd *appiCli.Command) error {
 	}
 
 	gitSvc := newCLIGitServiceFunc(cfg)
-	all := cmd.Bool("all")
+	all := cmd.Bool("all") || cmd.Bool("dry-run")
 	jsonOutput := cmd.Bool("json")
 	if jsonOutput && !all {
-		fmt.Fprintln(os.Stderr, "Error: --json requires --all")
+		fmt.Fprintln(os.Stderr, "Error: --json requires --all or --dry-run")
 		_ = log.Close()
-		return fmt.Errorf("--json requires --all")
+		return fmt.Errorf("--json requires --all or --dry-run")
 	}
 
-	summary, err := cli.Cleanup(ctx, gitSvc, cfg, all, jsonOutput, os.Stdin, os.Stderr)
+	summary, err := cli.Cleanup(ctx, gitSvc, cfg, cli.CleanupOptions{All: all, JSON: jsonOutput, DryRun: cmd.Bool("dry-run")}, os.Stdin, os.Stderr)
 	if jsonOutput {
 		if encErr := emitCleanupJSON(summary); encErr != nil {
 			_ = log.Close()
@@ -1310,6 +1314,7 @@ func emitCleanupJSON(summary cli.CleanupSummary) error {
 		})
 	}
 	output := cleanupJSON{
+		DryRun:    summary.DryRun,
 		Worktrees: summary.Worktrees,
 		Branches:  summary.Branches,
 		Orphans:   summary.Orphans,

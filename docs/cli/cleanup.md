@@ -2,6 +2,18 @@
 
 Remove merged worktrees, stale branches, and orphaned worktree directories.
 
+## Preview cleanup
+
+```bash
+lazyworktree cleanup --dry-run
+lazyworktree cleanup --dry-run --json
+```
+
+The preview lists what LazyWorktree would remove and why it would skip other
+items. It runs no termination commands and leaves worktrees, branches and
+directories in place. In JSON, `dry_run: true` marks the counts as proposed
+changes. `branch_deleted` stays false.
+
 ## Interactive cleanup
 
 ```bash
@@ -16,7 +28,9 @@ The command displays a numbered list. Select one or more entries with:
 - a combination, such as `1,3-5`
 - `all` to select every displayed candidate
 
-Press Enter without a selection to cancel.
+Press Enter without a selection to cancel. For each non-empty unregistered
+directory, type `yes` at the separate prompt only if you intend to delete its
+entire contents.
 
 Dirty merged worktrees remain visible with a warning. Selecting one records it
 as skipped rather than removing the worktree or its branch.
@@ -28,10 +42,10 @@ lazyworktree cleanup --all
 lazyworktree cleanup --non-interactive # Alias for --all
 ```
 
-`--all` attempts every candidate without reading from standard input. Registered
-worktrees with uncommitted changes are reported and skipped, while clean
-worktrees, stale branches, and orphaned directories remain eligible for
-cleanup. Worktree status is rechecked immediately before removal, so changes
+`--all` attempts every candidate without reading from standard input. It skips
+non-empty unregistered directories. Both modes skip locked worktrees,
+worktrees with local changes and directories with a detected live agent.
+Use [agent hooks](setup-hooks.md) for session detection. Worktree status is rechecked immediately before removal, so changes
 made after candidate discovery are protected as well.
 
 ## JSON output
@@ -41,7 +55,7 @@ lazyworktree cleanup --all --json
 ```
 
 `--json` emits a single JSON object to standard output describing the result. It
-requires `--all`, since the interactive prompt cannot coexist with machine
+requires `--all` or `--dry-run`, since the interactive prompt cannot coexist with machine
 output. Progress messages, including terminate command notices, are suppressed.
 
 The object reports aggregate counts alongside a per-item list. Each item records

@@ -23,7 +23,7 @@ lazyworktree \- A TUI tool to manage git worktrees
 [\-\-no\-branch] [\-\-silent] [\-\-json] \fIWORKTREE\fR
 .br
 .B lazyworktree cleanup
-[\-\-all]
+[\-\-all | \-\-dry\-run] [\-\-json]
 .
 .SH DESCRIPTION
 lazyworktree is a BubbleTea-based Terminal User Interface (TUI) designed for efficient Git worktree management. It enables you to visualise the repository's status, oversee branches, and navigate between worktrees with ease.
@@ -304,7 +304,8 @@ Remove merged worktrees, stale branches, and orphaned worktree directories witho
 .PP
 By default, displays a numbered menu. Select entries with individual numbers, comma-separated numbers, ranges, or \fBall\fR. Press Enter without a selection to cancel.
 Merged local branches without worktrees are included when \fBprune_stale_branches\fR is enabled.
-Dirty merged worktrees remain visible with a warning and are skipped if selected.
+Cleanup skips dirty or locked worktrees and directories with a detected live agent.
+Non-empty unregistered directories require separate confirmation.
 .
 .PP
 Terminate commands run only before eligible clean merged worktrees are removed. Orphaned directories are revalidated against Git immediately before deletion.
@@ -312,12 +313,15 @@ Terminate commands run only before eligible clean merged worktrees are removed. 
 .PP
 .B Options:
 .TP
+.B \-\-dry\-run
+List proposed removals and skips without running termination commands or removing anything.
+.TP
 .B \-\-all\fR, \fB\-\-non\-interactive
-Attempt every candidate without prompting. Registered worktrees with uncommitted changes are reported and skipped; clean worktrees, stale branches, and orphaned directories remain eligible for cleanup. Worktree status is rechecked immediately before removal. Actual candidate failures cause a non-zero exit, while safety skips do not.
+Attempt eligible candidates without prompting. Non-empty unregistered directories are skipped. Worktree status is rechecked immediately before removal. Actual candidate failures cause a non-zero exit, while safety skips do not.
 .
 .TP
 .B \-\-json
-Emit a JSON object to standard output describing the cleanup result, including aggregate counts and a per-item list recording each worktree, its branch, the detection source, whether it was skipped, and whether removal succeeded. Skipped worktrees include a reason. Requires \fB\-\-all\fR. Progress messages, including terminate command notices, are suppressed.
+Emit a JSON object to standard output describing the cleanup result, including aggregate counts and a per-item list recording each worktree, its branch, the detection source, whether it was skipped, and whether removal succeeded. Skipped worktrees include a reason. Requires \fB\-\-all\fR or \fB\-\-dry\-run\fR. Progress messages, including terminate command notices, are suppressed.
 .
 .SS exec
 Run a command or trigger a custom command key action in a worktree from the CLI.
